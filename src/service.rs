@@ -6,12 +6,16 @@ use crate::helper::{opt_str_to_wide, to_wide};
 
 bitflags::bitflags! {
     pub struct ScmAccess: u32 {
+        const ALL_ACCESS        = SC_MANAGER_ALL_ACCESS;
         const CONNECT           = SC_MANAGER_CONNECT;
         const CREATE_SERVICE    = SC_MANAGER_CREATE_SERVICE;
+        const LOCK               = SC_MANAGER_LOCK;
+        const MODIFY_BOOT_CONFIG = SC_MANAGER_MODIFY_BOOT_CONFIG;
+        const QUERY_LOCK_STATUS = SC_MANAGER_QUERY_LOCK_STATUS;
         const ENUMERATE_SERVICE = SC_MANAGER_ENUMERATE_SERVICE;
     }
 
-        pub struct ServiceAccess: u32 {
+    pub struct ServiceAccess: u32 {
         const QUERY_CONFIG          = SERVICE_QUERY_CONFIG;
         const CHANGE_CONFIG         = SERVICE_CHANGE_CONFIG;
         const QUERY_STATUS          = SERVICE_QUERY_STATUS;
@@ -21,6 +25,7 @@ bitflags::bitflags! {
         const PAUSE_CONTINUE        = SERVICE_PAUSE_CONTINUE;
         const INTERROGATE           = SERVICE_INTERROGATE;
         const USER_DEFINED_CONTROL  = SERVICE_USER_DEFINED_CONTROL;
+        const DELETE                = 0x10000;
     }
 
     pub struct ServiceType: u32 {
@@ -112,11 +117,9 @@ impl ScManager {
             core::ptr::null(),
             core::ptr::null(),
         );
-
         if handle.is_null() {
             return Err(Error::last_os_error());
         }
-
         Ok(Service { handle })
     }
 
@@ -141,6 +144,34 @@ pub struct Service {
 impl Drop for Service {
     fn drop(&mut self) {
         API_TABLE.close_service_handle(self.handle);
+    }
+}
+
+impl Service {
+    pub fn start(&self) -> Result<(), Error> {
+        let result = API_TABLE.start_service_w(self.handle);
+        if result == 0 {
+            return Err(Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    pub fn stop(&self) -> Result<(), Error> {
+        let mut status = SERVICE_STATUS {
+            dwServiceType: 0,
+            dwCurrentState: 0,
+            dwControlsAccepted: 0,
+            dwWin32ExitCode: 0,
+            dwServiceSpecificExitCode: 0,
+            dwCheckPoint: 0,
+            dwWaitHint: 0,
+        };
+
+        let result = API_TABLE.control_service(self.handle, SERVICE_CONTROL_STOP, &mut status);
+        if result == 0 {
+            return Err(Error::last_os_error());
+        }
+        Ok(())
     }
 }
 

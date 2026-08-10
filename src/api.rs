@@ -17,11 +17,14 @@ pub type CreateServiceWFn = extern "system" fn(hscmanager: SC_HANDLE, lpservicen
     lppassword: PCWSTR,
 ) -> SC_HANDLE;
 
-
+pub type StartServiceWFn = extern "system" fn(h_service: SC_HANDLE, dw_num_service_args: u32, lp_service_arg_vectors: *const PCWSTR) -> BOOL;
+pub type ControlServiceFn = extern "system" fn(h_service: SC_HANDLE, dw_control: u32, lp_service_status: *mut SERVICE_STATUS) -> BOOL;
 pub struct ApiTable {
     open_sc_manager_w: Lazy<OpenSCManagerWFn>,
     close_service_handle: Lazy<CloseServiceHandleFn>,
     create_service_w: Lazy<CreateServiceWFn>,
+    start_service_w: Lazy<StartServiceWFn>,
+    control_service: Lazy<ControlServiceFn>,
 }
 
 
@@ -55,6 +58,14 @@ impl ApiTable {
             lppassword,
         )
     }
+
+    pub fn start_service_w(&self, h_service: SC_HANDLE) -> BOOL {
+        (self.start_service_w)(h_service, 0, std::ptr::null())
+    }
+
+    pub fn control_service(&self, h_service: SC_HANDLE, dw_control: u32, lp_service_status: *mut SERVICE_STATUS) -> BOOL {
+        (self.control_service)(h_service, dw_control, lp_service_status)
+    }
 }
 
 pub fn get_func(module_name: &str, func_name: &str) -> unsafe extern "system" fn() -> isize {
@@ -80,5 +91,7 @@ pub static API_TABLE: ApiTable = unsafe {
         open_sc_manager_w: Lazy::new(|| transmute(get_func("Advapi32.dll", "OpenSCManagerW"))),
         close_service_handle: Lazy::new(|| transmute(get_func("Advapi32.dll", "CloseServiceHandle"))),
         create_service_w: Lazy::new(|| transmute(get_func("Advapi32.dll", "CreateServiceW"))),
+        start_service_w: Lazy::new(|| transmute(get_func("Advapi32.dll", "StartServiceW"))),
+        control_service: Lazy::new(|| transmute(get_func("Advapi32.dll", "ControlService"))),
     }
 };
