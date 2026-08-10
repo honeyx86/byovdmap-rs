@@ -6,6 +6,7 @@ use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 use windows_sys::Win32::System::LibraryLoader::*;
 use windows_sys::Win32::System::Services::*;
+use windows_sys::Win32::System::SystemInformation::MEMORYSTATUSEX;
 
 pub type OpenSCManagerWFn = extern "system" fn(lpmachinename: PCWSTR, lpdatabasename: PCWSTR, dwdesiredaccess: u32) -> SC_HANDLE;
 pub type CloseServiceHandleFn = extern "system" fn(hscobject: SC_HANDLE) -> BOOL;
@@ -28,6 +29,7 @@ pub type CreateFileWFn = extern "system" fn(lp_file_name: PCWSTR, dw_desired_acc
     h_template_file: HANDLE,
 ) -> HANDLE;
 pub type CloseHandleFn = extern "system" fn(h_object: HANDLE) -> BOOL;
+pub type GlobalMemoryStatusExFn = extern "system" fn(lp_buffer: *mut MEMORYSTATUSEX) -> BOOL;
 pub struct ApiTable {
     open_sc_manager_w: Lazy<OpenSCManagerWFn>,
     close_service_handle: Lazy<CloseServiceHandleFn>,
@@ -37,6 +39,7 @@ pub struct ApiTable {
     delete_service: Lazy<DeleteServiceFn>,
     create_file_w: Lazy<CreateFileWFn>,
     close_handle: Lazy<CloseHandleFn>,
+    global_memory_status_ex: Lazy<GlobalMemoryStatusExFn>,
 }
 
 
@@ -94,6 +97,10 @@ impl ApiTable {
         )
     }
 
+    pub fn global_memory_status_ex(&self, status: *mut MEMORYSTATUSEX) -> BOOL {
+        (self.global_memory_status_ex)(status)
+    }
+
     pub fn close_handle(&self, h_object: HANDLE) -> BOOL {
         (self.close_handle)(h_object)
     }
@@ -127,5 +134,6 @@ pub static API_TABLE: ApiTable = unsafe {
         delete_service: Lazy::new(|| transmute(get_func("Advapi32.dll", "DeleteService"))),
         create_file_w: Lazy::new(|| transmute(get_func("Kernel32.dll", "CreateFileW"))),
         close_handle: Lazy::new(|| transmute(get_func("Kernel32.dll", "CloseHandle"))),
+        global_memory_status_ex: Lazy::new(|| transmute(get_func("Kernel32.dll", "GlobalMemoryStatusEx"))),
     }
 };
