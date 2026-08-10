@@ -2,6 +2,8 @@ use std::ffi::CString;
 use std::mem::transmute;
 use once_cell::sync::Lazy;
 use windows_sys::core::*;
+use windows_sys::Win32::Foundation::HANDLE;
+use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 use windows_sys::Win32::System::LibraryLoader::*;
 use windows_sys::Win32::System::Services::*;
 
@@ -19,12 +21,22 @@ pub type CreateServiceWFn = extern "system" fn(hscmanager: SC_HANDLE, lpservicen
 
 pub type StartServiceWFn = extern "system" fn(h_service: SC_HANDLE, dw_num_service_args: u32, lp_service_arg_vectors: *const PCWSTR) -> BOOL;
 pub type ControlServiceFn = extern "system" fn(h_service: SC_HANDLE, dw_control: u32, lp_service_status: *mut SERVICE_STATUS) -> BOOL;
+pub type DeleteServiceFn = extern "system" fn(h_service: SC_HANDLE) -> BOOL;
+pub type CreateFileWFn = extern "system" fn(lp_file_name: PCWSTR, dw_desired_access: u32, dw_share_mode: u32, lp_security_attributes: *const SECURITY_ATTRIBUTES,
+                                                   dw_creation_disposition: u32,
+    dw_flags_and_attributes: u32,
+    h_template_file: HANDLE,
+) -> HANDLE;
+pub type CloseHandleFn = extern "system" fn(h_object: HANDLE) -> BOOL;
 pub struct ApiTable {
     open_sc_manager_w: Lazy<OpenSCManagerWFn>,
     close_service_handle: Lazy<CloseServiceHandleFn>,
     create_service_w: Lazy<CreateServiceWFn>,
     start_service_w: Lazy<StartServiceWFn>,
     control_service: Lazy<ControlServiceFn>,
+    delete_service: Lazy<DeleteServiceFn>,
+    create_file_w: Lazy<CreateFileWFn>,
+    close_handle: Lazy<CloseHandleFn>,
 }
 
 
@@ -66,6 +78,25 @@ impl ApiTable {
     pub fn control_service(&self, h_service: SC_HANDLE, dw_control: u32, lp_service_status: *mut SERVICE_STATUS) -> BOOL {
         (self.control_service)(h_service, dw_control, lp_service_status)
     }
+
+    pub fn delete_service(&self, h_service: SC_HANDLE) -> BOOL {
+        (self.delete_service)(h_service)
+    }
+
+    pub fn create_file_w(&self, lp_file_name: PCWSTR, dw_desired_access: u32, dw_share_mode: u32, lp_security_attributes: *const SECURITY_ATTRIBUTES, dw_creation_disposition: u32,
+        dw_flags_and_attributes: u32,
+        h_template_file: HANDLE,
+    ) -> HANDLE {
+        (self.create_file_w)(lp_file_name, dw_desired_access, dw_share_mode, lp_security_attributes,
+            dw_creation_disposition,
+            dw_flags_and_attributes,
+            h_template_file,
+        )
+    }
+
+    pub fn close_handle(&self, h_object: HANDLE) -> BOOL {
+        (self.close_handle)(h_object)
+    }
 }
 
 pub fn get_func(module_name: &str, func_name: &str) -> unsafe extern "system" fn() -> isize {
@@ -93,5 +124,8 @@ pub static API_TABLE: ApiTable = unsafe {
         create_service_w: Lazy::new(|| transmute(get_func("Advapi32.dll", "CreateServiceW"))),
         start_service_w: Lazy::new(|| transmute(get_func("Advapi32.dll", "StartServiceW"))),
         control_service: Lazy::new(|| transmute(get_func("Advapi32.dll", "ControlService"))),
+        delete_service: Lazy::new(|| transmute(get_func("Advapi32.dll", "DeleteService"))),
+        create_file_w: Lazy::new(|| transmute(get_func("Kernel32.dll", "CreateFileW"))),
+        close_handle: Lazy::new(|| transmute(get_func("Kernel32.dll", "CloseHandle"))),
     }
 };

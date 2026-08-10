@@ -95,7 +95,7 @@ impl ScManager {
     }
 
 
-    pub fn create_service(&self, config: ServiceConfig<'_>) -> Result<Service, Error> {
+    pub fn create_service(&self, config: ServiceConfig<'_>, delete_in_drop: bool) -> Result<Service, Error> {
         let name = to_wide(config.name);
         let display_name = config.display_name.map(to_wide);
         let bin_path = to_wide(config.binary_path);
@@ -120,10 +120,10 @@ impl ScManager {
         if handle.is_null() {
             return Err(Error::last_os_error());
         }
-        Ok(Service { handle })
+        Ok(Service { handle, delete_in_drop })
     }
 
-    pub fn create_driver(&self, name: &str, path: &str, access: ServiceAccess) -> Result<Service, Error> {
+    pub fn create_driver(&self, name: &str, path: &str, access: ServiceAccess, delete_in_drop: bool) -> Result<Service, Error> {
         self.create_service(ServiceConfig {
             name,
             display_name: None,
@@ -132,17 +132,21 @@ impl ScManager {
             service_type: ServiceType::KERNEL_DRIVER,
             start_type: ServiceStartType::Demand,
             error_control: ServiceErrorControl::Normal,
-        })
+        }, delete_in_drop)
     }
 }
 
 
 pub struct Service {
     handle: SC_HANDLE,
+    delete_in_drop: bool,
 }
 
 impl Drop for Service {
     fn drop(&mut self) {
+        if self.delete_in_drop {
+
+        }
         API_TABLE.close_service_handle(self.handle);
     }
 }
@@ -171,6 +175,16 @@ impl Service {
         if result == 0 {
             return Err(Error::last_os_error());
         }
+        Ok(())
+    }
+
+    pub fn delete(&self) -> Result<(), Error> {
+        let result = API_TABLE.delete_service(self.handle);
+
+        if result == 0 {
+            return Err(Error::last_os_error());
+        }
+
         Ok(())
     }
 }
