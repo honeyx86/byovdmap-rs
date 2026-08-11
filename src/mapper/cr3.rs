@@ -1,6 +1,6 @@
 use std::mem::offset_of;
 use winkernl_rs::memory::pagewalk::virtual_to_physical;
-use winkernl_rs::PAGE_SIZE;
+use winkernl_rs::sys::ntoskrnl::PAGE_SIZE;
 use x86_64::{PhysAddr, VirtAddr};
 use crate::DriverMap;
 use super::{MapErr, VulnDriverMap};
