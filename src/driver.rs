@@ -58,6 +58,4 @@ impl DeviceDriver {
         }
         Ok(Self { handle })
     }
-
-
 }

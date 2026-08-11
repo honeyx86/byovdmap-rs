@@ -180,7 +180,6 @@ impl Service {
 
     pub fn delete(&self) -> Result<(), Error> {
         let result = API_TABLE.delete_service(self.handle);
-
         if result == 0 {
             return Err(Error::last_os_error());
         }
