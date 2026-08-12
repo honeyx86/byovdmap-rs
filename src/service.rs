@@ -5,6 +5,7 @@ use crate::api::API_TABLE;
 use crate::helper::{opt_str_to_wide, to_wide};
 
 bitflags::bitflags! {
+    #[derive(Clone, Copy, PartialOrd, PartialEq, Eq, Ord)]
     pub struct ScmAccess: u32 {
         const ALL_ACCESS        = SC_MANAGER_ALL_ACCESS;
         const CONNECT           = SC_MANAGER_CONNECT;
@@ -15,6 +16,7 @@ bitflags::bitflags! {
         const ENUMERATE_SERVICE = SC_MANAGER_ENUMERATE_SERVICE;
     }
 
+    #[derive(Clone, Copy, PartialOrd, PartialEq, Eq, Ord)]
     pub struct ServiceAccess: u32 {
         const QUERY_CONFIG          = SERVICE_QUERY_CONFIG;
         const CHANGE_CONFIG         = SERVICE_CHANGE_CONFIG;
@@ -28,6 +30,7 @@ bitflags::bitflags! {
         const DELETE                = 0x10000;
     }
 
+    #[derive(Clone, Copy, PartialOrd, PartialEq, Eq, Ord)]
     pub struct ServiceType: u32 {
         const KERNEL_DRIVER = SERVICE_KERNEL_DRIVER;
         const FILE_SYSTEM_DRIVER = SERVICE_FILE_SYSTEM_DRIVER;
@@ -123,6 +126,18 @@ impl ScManager {
         Ok(Service { handle, delete_in_drop })
     }
 
+    pub fn open_service(&self, service_name: &str, access: ServiceAccess) -> Result<Service, Error> {
+        let service_name = to_wide(service_name);
+        let handle = API_TABLE.open_service_w(self.handle, service_name.as_ptr(), access.bits());
+        if handle.is_null() {
+            return Err(Error::last_os_error());
+        }
+        Ok(Service {
+            handle,
+            delete_in_drop: false,
+        })
+    }
+
     pub fn create_driver(&self, name: &str, path: &str, access: ServiceAccess, delete_in_drop: bool) -> Result<Service, Error> {
         self.create_service(ServiceConfig {
             name,
@@ -145,7 +160,7 @@ pub struct Service {
 impl Drop for Service {
     fn drop(&mut self) {
         if self.delete_in_drop {
-
+            self.delete_s().unwrap();
         }
         API_TABLE.close_service_handle(self.handle);
     }
@@ -178,7 +193,16 @@ impl Service {
         Ok(())
     }
 
-    pub fn delete(&self) -> Result<(), Error> {
+    pub fn delete(self) -> Result<(), Error> {
+        let result = API_TABLE.delete_service(self.handle);
+        if result == 0 {
+            return Err(Error::last_os_error());
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn delete_s(&self) -> Result<(), Error> {
         let result = API_TABLE.delete_service(self.handle);
         if result == 0 {
             return Err(Error::last_os_error());

@@ -19,25 +19,18 @@ pub trait DriverMap {
 
 #[cfg(test)]
 pub mod test {
-    use ntapi::ntexapi::{NtQuerySystemInformation, SystemBasicInformation};
-    use crate::mapper::module::get_module;
+    use crate::mapper::module::{get_all_modules};
 
     #[test]
     pub fn how_it_works() {
-        let ntso = get_module("dxgkrnl.sys").unwrap();
-        println!("df = {:#x}", ntso.ImageBase as usize);
+        
     }
 
     #[test]
-    fn test_nt_query() {
-        let mut buffer = vec![0u8; 4096];
-        let mut return_length = 0u32;
-
-        let status = unsafe {
-            NtQuerySystemInformation(SystemBasicInformation, buffer.as_mut_ptr() as *mut _, buffer.len() as u32, &mut return_length)
-        };
-
-        println!("status = {:#x}", status as u32);
-        println!("return_length = {}", return_length);
+    fn test_modules_load() {
+        let modules = get_all_modules().unwrap();
+        for module in modules {
+            println!("{:#x} - {} ({})", module.img_base, module.fullpath, module.filename);
+        }
     }
 }

@@ -30,6 +30,14 @@ pub type CreateFileWFn = extern "system" fn(lp_file_name: PCWSTR, dw_desired_acc
 ) -> HANDLE;
 pub type CloseHandleFn = extern "system" fn(h_object: HANDLE) -> BOOL;
 pub type GlobalMemoryStatusExFn = extern "system" fn(lp_buffer: *mut MEMORYSTATUSEX) -> BOOL;
+pub type DeviceIoControlFn = extern "system" fn(h_device: HANDLE, io_control_code: u32, in_buffer: *const core::ffi::c_void, in_buffer_size: u32, out_buffer: *mut core::ffi::c_void,
+    out_buffer_size: u32,
+    bytes_returned: *mut u32,
+    overlapped: *mut core::ffi::c_void,
+) -> BOOL;
+
+pub type OpenServiceWFn = extern "system" fn(h_scm: SC_HANDLE, service_name: PCWSTR, desired_access: u32) -> SC_HANDLE;
+
 pub struct ApiTable {
     open_sc_manager_w: Lazy<OpenSCManagerWFn>,
     close_service_handle: Lazy<CloseServiceHandleFn>,
@@ -40,6 +48,8 @@ pub struct ApiTable {
     create_file_w: Lazy<CreateFileWFn>,
     close_handle: Lazy<CloseHandleFn>,
     global_memory_status_ex: Lazy<GlobalMemoryStatusExFn>,
+    device_io_control: Lazy<DeviceIoControlFn>,
+    open_service_w: Lazy<OpenServiceWFn>,
 }
 
 
@@ -104,6 +114,14 @@ impl ApiTable {
     pub fn close_handle(&self, h_object: HANDLE) -> BOOL {
         (self.close_handle)(h_object)
     }
+
+    pub fn device_io_control(&self, h_device: HANDLE, code: u32, input: *const core::ffi::c_void, input_len: u32, output: *mut core::ffi::c_void, output_len: u32, returned: *mut u32) -> BOOL {
+        (self.device_io_control)(h_device, code, input, input_len, output, output_len, returned, core::ptr::null_mut())
+    }
+
+    pub fn open_service_w(&self, h_scm: SC_HANDLE, lpservicename: PCWSTR, desired_access: u32) -> SC_HANDLE {
+        (self.open_service_w)(h_scm, lpservicename, desired_access)
+    }
 }
 
 pub fn get_func(module_name: &str, func_name: &str) -> unsafe extern "system" fn() -> isize {
@@ -135,5 +153,7 @@ pub static API_TABLE: ApiTable = unsafe {
         create_file_w: Lazy::new(|| transmute(get_func("Kernel32.dll", "CreateFileW"))),
         close_handle: Lazy::new(|| transmute(get_func("Kernel32.dll", "CloseHandle"))),
         global_memory_status_ex: Lazy::new(|| transmute(get_func("Kernel32.dll", "GlobalMemoryStatusEx"))),
+        device_io_control: Lazy::new(|| transmute(get_func("Kernel32.dll", "DeviceIoControl"))),
+        open_service_w: Lazy::new(|| transmute(get_func("Advapi32.dll", "OpenServiceW")))
     }
 };
