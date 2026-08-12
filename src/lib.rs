@@ -8,6 +8,7 @@ pub mod service;
 mod helper;
 pub mod driver;
 pub mod mapper;
+pub mod example;
 
 pub trait DriverMap {
     const TYPE_OF_RW: TypeOfRw;
@@ -23,7 +24,6 @@ pub mod test {
 
     #[test]
     pub fn how_it_works() {
-        
     }
 
     #[test]

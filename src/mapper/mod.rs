@@ -45,9 +45,10 @@ pub struct FuncHook {
 }
 
 pub struct VulnDriverMap<'a, T: DriverMap> {
-    pub driver: &'a DeviceDriver,
-    pub mapper: T,
-    pub loaded: Vec<SystemModule>,
+    name: String,
+    driver: &'a DeviceDriver,
+    mapper: T,
+    loaded: Vec<SystemModule>,
     func_hook: Option<FuncHook>,
     ex_alloc_pool: VirtAddr,
     free_pool: VirtAddr,
@@ -156,11 +157,11 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     //     })
     // }
 
-    pub fn new(mapper: T, driver: &'a DeviceDriver) -> Result<Self, MapErr<T::E>> {
+    pub fn new(mapper: T, name: String, driver: &'a DeviceDriver) -> Result<Self, MapErr<T::E>> {
         let user32 = unsafe {Library::new("user32.dll").map_err(MapErr::LoadModule)?};
         let win32u = unsafe {Library::new("win32u.dll").map_err(MapErr::LoadModule)?};
         let mut this = Self {
-            driver, mapper,
+            name, driver, mapper,
             cr3: None, loaded: Vec::new(),
             func_hook: None,
             _user32: user32, win32u,
