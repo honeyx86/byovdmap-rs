@@ -20,10 +20,22 @@ pub trait DriverMap {
 
 #[cfg(test)]
 pub mod test {
+    use crate::example::intel::IntelDriver;
     use crate::mapper::module::{get_all_modules};
 
     #[test]
     pub fn how_it_works() {
+    }
+
+    #[test]
+    pub fn intel_drivers() {
+        let intl = IntelDriver::new("fall24", r"C:\code\test\testing.sys").unwrap();
+        println!("dfriver créated is good1");
+        let intel = IntelDriver::create_vuln_mapper("fall24".into(), &intl).unwrap_or_else(|e|panic!("failed to create vuln mapper : {e}"));
+        println!("dfriver créated is good");
+        let mut vuln = intel.map_unsigned_driver(include_bytes!("../test_driver/bin/drvhello.dll").to_vec()).unwrap_or_else(|e|panic!("failed to map vuln driver : {e:?}"));
+        let map = vuln.call_entry_point().unwrap_or_else(|e|panic!("failed to call vuln entry point : {e}"));
+        println!("call entry point: {}", map);
     }
 
     #[test]

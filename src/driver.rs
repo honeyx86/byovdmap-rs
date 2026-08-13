@@ -20,18 +20,22 @@ impl Drop for WinDriver {
 impl WinDriver {
     pub fn new(name: &str, binary_path: &str, delete_svc_in_drop: bool, sym_name: &str, sym_access: u32) -> Result<Self, Error> {
         let scm = ScManager::open(None, None, crate::service::ScmAccess::CREATE_SERVICE)?;
+        println!("SCM OK - {name} ({})", binary_path);
         let access = ServiceAccess::START | ServiceAccess::STOP | ServiceAccess::QUERY_STATUS | ServiceAccess::DELETE;
         let service = match scm.create_driver(name, binary_path, access, delete_svc_in_drop) {
             Ok(service) => service,
-            Err(e) =>  {
+            Err(e) => {
                 match e {
                     e if e.raw_os_error() == Some(ERROR_SERVICE_EXISTS.cast_signed()) => scm.open_service(name, access)?,
                     e => return Err(e),
                 }
             }
         };
+        println!("drv crée");
         service.start()?;
+        println!("srvc start");
         let device = DeviceDriver::new(sym_name, sym_access)?;
+        println!("dev open");
         Ok(Self {
             service,
             device,
@@ -106,7 +110,7 @@ impl DeviceDriver {
         Ok(returned)
     }
 
-    pub fn ioctl_t<T, R>(&self, code: u32, input: Option<&T>, output: Option<&mut R>) -> Result<u32, Error> {
+    pub fn ioctl_t<T, R>(&self, code: u32, input: Option<&mut T>, output: Option<&mut R>) -> Result<u32, Error> {
         let (input_ptr, input_len) = match input {
             Some(value) => (value as *const T as *const core::ffi::c_void, size_of::<T>() as u32),
             None => (core::ptr::null(), 0),

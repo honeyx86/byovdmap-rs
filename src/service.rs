@@ -105,20 +105,9 @@ impl ScManager {
 
         let pdisplay_name = display_name.as_ref().map_or(core::ptr::null(), |v| v.as_ptr());
 
-        let handle = API_TABLE.create_service_w(
-            self.handle,
-            name.as_ptr(),
-            pdisplay_name,
-            config.access.bits(),
-            config.service_type.bits(),
-            config.start_type as u32,
-            config.error_control as u32,
-            bin_path.as_ptr(),
-            core::ptr::null(),
-            core::ptr::null_mut(),
-            core::ptr::null(),
-            core::ptr::null(),
-            core::ptr::null(),
+        let handle = API_TABLE.create_service_w(self.handle, name.as_ptr(), pdisplay_name, config.access.bits(), config.service_type.bits(),
+            config.start_type as u32, config.error_control as u32, bin_path.as_ptr(), core::ptr::null(), core::ptr::null_mut(), core::ptr::null(), core::ptr::null(),
+            core::ptr::null()
         );
         if handle.is_null() {
             return Err(Error::last_os_error());
@@ -160,6 +149,7 @@ pub struct Service {
 impl Drop for Service {
     fn drop(&mut self) {
         if self.delete_in_drop {
+            self.stop().unwrap();
             self.delete_s().unwrap();
         }
         API_TABLE.close_service_handle(self.handle);

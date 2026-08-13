@@ -35,7 +35,7 @@ pub struct MapIoSpaceBufferInfo {
     pub return_value: u64,
     pub return_virtual_address: u64,
     pub physical_address_to_map: u64,
-    pub size: u32,
+    pub size: usize,
 }
 
 
@@ -47,7 +47,7 @@ pub struct UnmapIoSpaceBufferInfo {
     pub reserved2: u64,
     pub virt_address: u64,
     pub reserved3: u64,
-    pub number_of_bytes: u32,
+    pub number_of_bytes: usize,
 }
 
 
@@ -63,7 +63,7 @@ impl IntelDriver {
         copy.destination = dst;
         copy.source = src;
         copy.length = size as u64;
-        driver.ioctl_t(IOCTL1, Some(&copy), None::<&mut ()>)?;
+        driver.ioctl_t(IOCTL1, Some(&mut copy), None::<&mut ()>)?;
         Ok(())
     }
 
@@ -79,7 +79,7 @@ impl IntelDriver {
         let mut phys = GetPhysAddressBufferInfo::default();
         phys.case_number = 0x25;
         phys.address_to_translate = va.as_u64();
-        driver.ioctl_t(IOCTL1, Some(&phys), None::<&mut ()>)?;
+        driver.ioctl_t(IOCTL1, Some(&mut phys), None::<&mut ()>)?;
         Ok(PhysAddr::new(phys.return_physical_address))
     }
 
@@ -87,8 +87,8 @@ impl IntelDriver {
         let mut map_io = MapIoSpaceBufferInfo::default();
         map_io.case_number = 0x19;
         map_io.physical_address_to_map = phys.as_u64();
-        map_io.size = size as u32;
-        driver.ioctl_t(IOCTL1, Some(&map_io), None::<&mut ()>)?;
+        map_io.size = size;
+        driver.ioctl_t(IOCTL1, Some(&mut map_io), None::<&mut ()>)?;
         Ok(VirtAddr::new(map_io.return_virtual_address))
     }
 
@@ -96,14 +96,15 @@ impl IntelDriver {
         let mut unmap_io = UnmapIoSpaceBufferInfo::default();
         unmap_io.case_number = 0x1A;
         unmap_io.virt_address = va.as_u64();
-        unmap_io.number_of_bytes = size as u32;
-        driver.ioctl_t(IOCTL1, Some(&unmap_io), None::<&mut ()>)?;
+        unmap_io.number_of_bytes = size;
+        driver.ioctl_t(IOCTL1, Some(&mut unmap_io), None::<&mut ()>)?;
         Ok(())
     }
 
     pub fn write_r_only_virtual_memory(&self, driver: &DeviceDriver, va: VirtAddr, buf: &[u8]) -> Result<(), io::Error> {
         let phys = self.get_physical_addr(driver, va)?;
         let map_io = self.map_io(driver, phys, buf.len())?;
+        println!("map = {:#x} - {:#x} - {:#x}", map_io, va, phys);
         let write_result = self.write_virtual_memory(driver, map_io, buf);
         self.unmap_io(driver, map_io, buf.len())?;
         write_result
