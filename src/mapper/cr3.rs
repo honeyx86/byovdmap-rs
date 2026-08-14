@@ -63,8 +63,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         Ok(addr)
     }
 
-
-    pub fn find_system_cr3_low_stub(&mut self) -> Result<u64, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
+    pub fn find_system_cr3_low_stub(&mut self) -> Result<(), MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
         let mut page_buf = [0u8; 4096];
         let lm_target_offset = offset_of!(ProcessorStartBlock, lm_target);
         let cr3_offset = offset_of!(ProcessorStartBlock, processor_state) + offset_of!(KProcessorState, special_registers) + offset_of!(KSpecialRegisters, cr3);
@@ -76,35 +75,25 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
                     continue;
                 }
             }
-
-            let jmp_bytes = u64::from_le_bytes([
-                page_buf[0], page_buf[1], page_buf[2], page_buf[3],
-                page_buf[4], page_buf[5], page_buf[6], page_buf[7],
-            ]);
-
+            let jmp_bytes = u64::from_le_bytes([page_buf[0], page_buf[1], page_buf[2], page_buf[3], page_buf[4], page_buf[5], page_buf[6], page_buf[7]]);
             if 0x00000001000600E9 != (0xffffffffffff00ff & jmp_bytes) {
                 continue;
             }
-
             let lm_target = u64::from_le_bytes([
-                page_buf[lm_target_offset],     page_buf[lm_target_offset + 1],
-                page_buf[lm_target_offset + 2], page_buf[lm_target_offset + 3],
-                page_buf[lm_target_offset + 4], page_buf[lm_target_offset + 5],
-                page_buf[lm_target_offset + 6], page_buf[lm_target_offset + 7],
+                page_buf[lm_target_offset], page_buf[lm_target_offset + 1], page_buf[lm_target_offset + 2], page_buf[lm_target_offset + 3],
+                page_buf[lm_target_offset + 4], page_buf[lm_target_offset + 5], page_buf[lm_target_offset + 6], page_buf[lm_target_offset + 7],
             ]);
-
 
             if (lm_target >> 47) != 0x1FFFF {
                 continue;
             }
             let root_table_addr = u64::from_le_bytes([
-                page_buf[cr3_offset],     page_buf[cr3_offset + 1],
-                page_buf[cr3_offset + 2], page_buf[cr3_offset + 3],
-                page_buf[cr3_offset + 4], page_buf[cr3_offset + 5],
-                page_buf[cr3_offset + 6], page_buf[cr3_offset + 7],
+                page_buf[cr3_offset],     page_buf[cr3_offset + 1], page_buf[cr3_offset + 2], page_buf[cr3_offset + 3],
+                page_buf[cr3_offset + 4], page_buf[cr3_offset + 5], page_buf[cr3_offset + 6], page_buf[cr3_offset + 7],
             ]);
             if root_table_addr != 0 && (root_table_addr & 0xFFF) == 0 {
-                return Ok(root_table_addr);
+                self.cr3 = Some(PhysAddr::new(root_table_addr));
+                return Ok(());
             }
         }
         Err(MapErr::NotFindedCr3)

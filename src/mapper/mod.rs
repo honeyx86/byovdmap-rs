@@ -53,8 +53,7 @@ pub struct VulnDriverMap<'a, T: DriverMap> {
     ex_alloc_pool: VirtAddr,
     free_pool: VirtAddr,
     custom_handler: VirtAddr,
-    _user32: Library,
-    win32u: Library,
+    ntdll: Library,
     cr3: Option<PhysAddr>
 }
 
@@ -149,7 +148,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         self.free_pool = free_pool;
         unsafe {
             println!("handler_size: {:#p}", handler_size as *const u8);
-            let handler_size = handler_size() as usize;
+            let handler_size = handler_size();
             println!("handler_size: {}", handler_size);
             let mut handler_bytes = vec![0u8; handler_size];
             copy_handler(handler_bytes.as_mut_ptr());
@@ -168,13 +167,13 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     // }
 
     pub fn new(mapper: T, name: String, driver: &'a DeviceDriver) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
-        let user32 = unsafe {Library::new("user32.dll").map_err(MapErr::LoadModule)?};
-        let win32u = unsafe {Library::new("win32u.dll").map_err(MapErr::LoadModule)?};
+        let ntdll = unsafe {Library::new("ntdll.dll").map_err(MapErr::LoadModule)?};
         let mut this = Self {
             name, driver, mapper,
-            cr3: None, loaded: Vec::new(),
+            cr3: None,
+            loaded: Vec::new(),
             func_hook: None,
-            _user32: user32, win32u,
+            ntdll,
             ex_alloc_pool: VirtAddr::zero(),
             free_pool: VirtAddr::zero(),
             custom_handler: VirtAddr::zero(),
@@ -187,7 +186,6 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
                 this.find_system_cr3_low_stub()?;
             }
         }
-        println!("dfd");
         this.init()?;
        Ok(this)
     }
@@ -240,13 +238,8 @@ impl<'a, T: DriverMap> LoaderBackend for VulnDriverMap<'a, T> {
         self.vuln_write_memory(VirtAddr::new(addr), buf)
     }
 
-    fn alloc(&mut self, size: usize, protect: MemoryProtect) -> Result<u64, Self::E> {
-        let pool_type = if protect.is_execute() {
-            POOL_TYPE::NonPagedPoolExecute
-        } else {
-            POOL_TYPE::NonPagedPoolNx
-        };
-        self.raw_allocate_pool(pool_type, size)
+    fn alloc(&mut self, size: usize, _protect: MemoryProtect) -> Result<u64, Self::E> {
+        self.raw_allocate_pool(POOL_TYPE::NonPagedPoolExecute, size)
     }
 
     fn free(&mut self, addr: u64, _size: usize) -> Result<(), Self::E> {

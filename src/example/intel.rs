@@ -114,7 +114,7 @@ impl IntelDriver {
     }
     
     pub fn create_vuln_mapper(name: String, driver: &WinDriver) -> Result<VulnDriverMap<'_, Self>, MapErr<io::Error>> {
-        VulnDriverMap::new(IntelDriver, name, driver.device_ctrl())
+        VulnDriverMap::new(Self, name, driver.device_ctrl())
     }
 }
 
