@@ -64,13 +64,17 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     }
 
 
-    pub fn find_system_cr3_low_stub(&mut self) -> Result<u64, MapErr<T::E>> {
+    pub fn find_system_cr3_low_stub(&mut self) -> Result<u64, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
         let mut page_buf = [0u8; 4096];
         let lm_target_offset = offset_of!(ProcessorStartBlock, lm_target);
         let cr3_offset = offset_of!(ProcessorStartBlock, processor_state) + offset_of!(KProcessorState, special_registers) + offset_of!(KSpecialRegisters, cr3);
         for phys_addr in (0x1000..0x100000).step_by(PAGE_SIZE as usize) {
-            if self.raw_read_memory(phys_addr, &mut page_buf).is_err() {
-                continue;
+            match self.raw_read_memory(phys_addr, &mut page_buf) {
+                Ok(()) => {},
+                Err(e) => {
+                    println!("pas facile : {:?}", e);
+                    continue;
+                }
             }
 
             let jmp_bytes = u64::from_le_bytes([

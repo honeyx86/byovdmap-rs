@@ -58,10 +58,6 @@ impl WinDriver {
     pub fn device_ctrl(&self) -> &DeviceDriver {
         &self.device
     }
-    
-    pub fn ioctl(&self, code: u32, input: Option<&[u8]>, output: Option<&mut [u8]>) -> Result<u32, Error> {
-        self.device.ioctl(code, input, output)
-    }
 }
 
 
@@ -78,55 +74,39 @@ impl Drop for DeviceDriver {
 impl DeviceDriver {
     pub fn new(sym_name: &str, access: u32) -> Result<Self, Error> {
         let sym_name = to_wide(sym_name);
-        let handle = API_TABLE.create_file_w(sym_name.as_ptr(), access, 0,
-            core::ptr::null(),
-            OPEN_EXISTING,
-            0,
-            core::ptr::null_mut(),
-        );
-
+        let handle = API_TABLE.create_file_w(sym_name.as_ptr(), access, 0, core::ptr::null(), OPEN_EXISTING, 0, core::ptr::null_mut());
         if handle == INVALID_HANDLE_VALUE || handle.is_null() {
             return Err(Error::last_os_error());
         }
-
         Ok(Self { handle })
     }
 
-    pub fn ioctl(&self, code: u32, input: Option<&[u8]>, output: Option<&mut [u8]>) -> Result<u32, Error> {
-        let (input_ptr, input_len) = match input {
-            Some(buf) => (buf.as_ptr() as _, buf.len() as u32),
-            None => (core::ptr::null(), 0),
-        };
 
-        let (output_ptr, output_len) = match output {
-            Some(buf) => (buf.as_mut_ptr() as _, buf.len() as u32),
-            None => (core::ptr::null_mut(), 0),
-        };
-        let mut returned = 0;
-        let result = API_TABLE.device_io_control(self.handle, code, input_ptr, input_len, output_ptr, output_len, &mut returned);
+    pub(crate) fn raw_ioctl(&self, code: u32, in_ptr: *const core::ffi::c_void, in_len: u32, out_ptr: *mut core::ffi::c_void, out_len: u32) -> Result<u32, Error> {
+        let mut returned = 0u32;
+        let result = API_TABLE.device_io_control(self.handle, code, in_ptr, in_len, out_ptr, out_len, &mut returned);
         if result == 0 {
-            return Err(Error::last_os_error());
+            Err(Error::last_os_error())
+        } else {
+            Ok(returned)
         }
-        Ok(returned)
+    }
+
+    pub fn ioctl(&self, code: u32, input: Option<&mut [u8]>, output: Option<&mut [u8]>) -> Result<u32, Error> {
+        let (in_ptr, in_len) = input.map(|b| (b.as_ptr() as _, b.len() as u32)).unwrap_or((core::ptr::null(), 0));
+        let (out_ptr, out_len) = output.map(|b| (b.as_mut_ptr() as _, b.len() as u32)).unwrap_or((core::ptr::null_mut(), 0));
+        self.raw_ioctl(code, in_ptr, in_len, out_ptr, out_len)
+    }
+
+    pub fn ioctl_i_t<T>(&self, code: u32, input: Option<&mut T>, output: Option<&mut [u8]>) -> Result<u32, Error> {
+        let (in_ptr, in_len) = input.map(|v| (v as *const T as _, size_of::<T>() as u32)).unwrap_or((core::ptr::null(), 0));
+        let (out_ptr, out_len) = output.map(|b| (b.as_mut_ptr() as _, b.len() as u32)).unwrap_or((core::ptr::null_mut(), 0));
+        self.raw_ioctl(code, in_ptr, in_len, out_ptr, out_len)
     }
 
     pub fn ioctl_t<T, R>(&self, code: u32, input: Option<&mut T>, output: Option<&mut R>) -> Result<u32, Error> {
-        let (input_ptr, input_len) = match input {
-            Some(value) => (value as *const T as *const core::ffi::c_void, size_of::<T>() as u32),
-            None => (core::ptr::null(), 0),
-        };
-
-        let (output_ptr, output_len) = match output {
-            Some(value) => (value as *mut R as *mut core::ffi::c_void, size_of::<R>() as u32),
-            None => (core::ptr::null_mut(), 0),
-        };
-
-        let mut returned = 0u32;
-
-        let result = API_TABLE.device_io_control(self.handle, code, input_ptr, input_len, output_ptr, output_len, &mut returned);
-        if result == 0 {
-            return Err(Error::last_os_error());
-        }
-        Ok(returned)
+        let (in_ptr, in_len) = input.map(|v| (v as *const T as _, size_of::<T>() as u32)).unwrap_or((core::ptr::null(), 0));
+        let (out_ptr, out_len) = output.map(|v| (v as *mut R as _, size_of::<R>() as u32)).unwrap_or((core::ptr::null_mut(), 0));
+        self.raw_ioctl(code, in_ptr, in_len, out_ptr, out_len)
     }
 }

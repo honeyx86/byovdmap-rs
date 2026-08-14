@@ -1,8 +1,8 @@
 use std::io;
-use windows_sys::Win32::Foundation::*;
 use x86_64::{PhysAddr, VirtAddr};
 use crate::driver::{DeviceDriver, WinDriver};
 use crate::DriverMap;
+use super::new_driver;
 use crate::mapper::{TypeOfRw, VulnDriverMap};
 use crate::mapper::err::MapErr;
 
@@ -104,17 +104,13 @@ impl IntelDriver {
     pub fn write_r_only_virtual_memory(&self, driver: &DeviceDriver, va: VirtAddr, buf: &[u8]) -> Result<(), io::Error> {
         let phys = self.get_physical_addr(driver, va)?;
         let map_io = self.map_io(driver, phys, buf.len())?;
-        println!("map = {:#x} - {:#x} - {:#x}", map_io, va, phys);
         let write_result = self.write_virtual_memory(driver, map_io, buf);
         self.unmap_io(driver, map_io, buf.len())?;
         write_result
     }
 
-    pub fn new(drv_name: &str, path: &str) -> Result<WinDriver, io::Error> {
-        if DeviceDriver::new(SYM_NAME, 0).is_ok() {
-            return Err(io::Error::new(io::ErrorKind::AlreadyExists, "Intel driver is already loaded; fix this and re try to load"));
-        }
-        WinDriver::new(drv_name, path, true, SYM_NAME, GENERIC_READ | GENERIC_WRITE)
+    pub fn new(svc_name: &str, path: &str) -> Result<WinDriver, io::Error> {
+        new_driver(SYM_NAME, svc_name, path)
     }
     
     pub fn create_vuln_mapper(name: String, driver: &WinDriver) -> Result<VulnDriverMap<'_, Self>, MapErr<io::Error>> {

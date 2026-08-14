@@ -167,7 +167,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     //     })
     // }
 
-    pub fn new(mapper: T, name: String, driver: &'a DeviceDriver) -> Result<Self, MapErr<T::E>> {
+    pub fn new(mapper: T, name: String, driver: &'a DeviceDriver) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
         let user32 = unsafe {Library::new("user32.dll").map_err(MapErr::LoadModule)?};
         let win32u = unsafe {Library::new("win32u.dll").map_err(MapErr::LoadModule)?};
         let mut this = Self {

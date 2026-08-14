@@ -21,6 +21,7 @@ pub trait DriverMap {
 #[cfg(test)]
 pub mod test {
     use crate::example::intel::IntelDriver;
+    use crate::example::winring0::WinRing0Driver;
     use crate::mapper::module::{get_all_modules};
 
     #[test]
@@ -29,13 +30,27 @@ pub mod test {
 
     #[test]
     pub fn intel_drivers() {
-        let intl = IntelDriver::new("fall24", r"C:\code\test\testing.sys").unwrap();
-        println!("dfriver créated is good1");
-        let intel = IntelDriver::create_vuln_mapper("fall24".into(), &intl).unwrap_or_else(|e|panic!("failed to create vuln mapper : {e}"));
-        println!("dfriver créated is good");
+        const NAME: &str = "fall24";
+        let intl = IntelDriver::new(NAME, r"C:\code\test\intel.sys").unwrap();
+        let intel = IntelDriver::create_vuln_mapper(NAME.into(), &intl).unwrap_or_else(|e|panic!("failed to create vuln mapper : {e}"));
         let mut vuln = intel.map_unsigned_driver(include_bytes!("../test_driver/bin/drvhello.dll").to_vec()).unwrap_or_else(|e|panic!("failed to map vuln driver : {e:?}"));
         let map = vuln.call_entry_point().unwrap_or_else(|e|panic!("failed to call vuln entry point : {e}"));
         println!("call entry point: {}", map);
+    }
+
+
+    #[test]
+    pub fn winring0_drivers() {
+        const NAME: &str = "fall25";
+        let rtcore = WinRing0Driver::new(NAME, r"C:\code\test\WinRing0x64.sys").unwrap();
+        println!("step 1 is good");
+        let rtcore = WinRing0Driver::create_vuln_mapper(NAME.into(), &rtcore).unwrap();
+        println!("step 2 is good");
+        let mut vuln = rtcore.map_unsigned_driver(include_bytes!("../test_driver/bin/drvhello.dll").to_vec()).unwrap();
+        println!("step 3 is good");
+        let ntstat = vuln.call_entry_point().unwrap();
+        println!("step 4 is good");
+        println!("NTSTATUS of entrypoint = {:#x}", ntstat);
     }
 
     #[test]
