@@ -34,7 +34,6 @@ pub mod test {
         println!("step2");
         let mut vuln = intel.map_unsigned_driver(include_bytes!("../test_driver/bin/drvhello.dll").to_vec()).unwrap_or_else(|e|panic!("failed to map vuln driver : {e:?}"));
         println!("step3");
-        std::thread::sleep(std::time::Duration::from_secs(10));
         let map = vuln.call_entry_point().unwrap_or_else(|e|panic!("failed to call vuln entry point : {e}"));
         println!("call entry point: {}", map);
     }

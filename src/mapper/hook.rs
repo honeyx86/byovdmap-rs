@@ -5,6 +5,12 @@ use crate::DriverMap;
 use crate::mapper::{FuncHook, HookMode, VulnDriverMap};
 use crate::mapper::err::MapErr;
 
+
+const FUNC_HOOK_NAME: &str = "NtAddAtom";
+const MODULE_HOOK: &str = "ntoskrnl.exe";
+const MODULE_HOOK_PATH: &str = r"C:\Windows\System32\ntoskrnl.exe";
+pub const DLL_HOOK: &str = "ntdll.dll";
+
 impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     pub fn change_hook_on(&mut self, target: VirtAddr, hook_mod: HookMode) -> Result<(), MapErr<T::E>> {
         let victim_func;
@@ -17,7 +23,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             victim_func = hook.victim_func;
             original_bytes = hook.original_bytes;
         } else {
-            let exported = self.get_func_addr("ntoskrnl.exe", r"C:\Windows\System32\ntoskrnl.exe", "NtAddAtom")?;
+            let exported = self.get_func_addr(MODULE_HOOK, MODULE_HOOK_PATH, FUNC_HOOK_NAME)?;
             let mut orig = vec![0u8; 14];
             self.vuln_read_memory(exported, &mut orig)?;
             victim_func = exported;
@@ -57,8 +63,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         self.change_hook_on(self.free_pool, HookMode::OnFreePool)
     }
 
-    pub fn change_hook_on_custom_handler(&mut self) -> Result<(), MapErr<T::E>> {
-        self.change_hook_on(self.custom_handler, HookMode::OnCustomHandler)
+    pub fn change_hook_on_custom_addr(&mut self, addr: VirtAddr) -> Result<(), MapErr<T::E>> {
+        self.change_hook_on(addr, HookMode::OnCustomHandler)
     }
 
 
@@ -66,9 +72,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         if !self.func_hook.as_ref().map(|f|f.hook_mod == HookMode::OnExAllocPool).unwrap_or(false) {
             self.change_hook_on_ex_allocate_pool()?;
         }
-        let sym_name = "NtAddAtom";
         unsafe {
-            let ntopen: Symbol<extern "system" fn(POOL_TYPE, usize) -> u64> = self.ntdll.get(sym_name).map_err(|_|MapErr::GetSymbol(sym_name.into()))?;
+            let ntopen: Symbol<extern "system" fn(POOL_TYPE, usize) -> u64> = self.lib_hook.get(FUNC_HOOK_NAME).map_err(|_|MapErr::GetSymbol(FUNC_HOOK_NAME.into()))?;
             let base = ntopen(pool_type, num_bytes);
             if base == 0 {
                 return Err(MapErr::AllocFailed);
@@ -81,23 +86,20 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         if !self.func_hook.as_ref().map(|f|f.hook_mod == HookMode::OnFreePool).unwrap_or(false) {
             self.change_hook_on_free_pool()?;
         }
-        let sym_name = "NtAddAtom";
         unsafe {
-            let ntopen: Symbol<extern "system" fn(u64)> = self.ntdll.get(sym_name).map_err(|_|MapErr::GetSymbol(sym_name.into()))?;
+            let ntopen: Symbol<extern "system" fn(u64)> = self.lib_hook.get(FUNC_HOOK_NAME).map_err(|_|MapErr::GetSymbol(FUNC_HOOK_NAME.into()))?;
             ntopen(base);
         }
         Ok(())
     }
 
-    pub fn call_custom_handler(&mut self, target_jmp: u64) -> Result<i32, MapErr<T::E>> {
+    pub fn call_custom_handler(&mut self, target_jmp: VirtAddr) -> Result<i32, MapErr<T::E>> {
         if self.func_hook.as_ref().is_none_or(|f| f.hook_mod != HookMode::OnCustomHandler) {
-            self.change_hook_on_custom_handler()?;
+            self.change_hook_on_custom_addr(target_jmp)?;
         }
-        let func = self.func_hook.as_ref().unwrap();
-        let sym_name = "NtAddAtom";
         unsafe {
-            let ntopen: Symbol<extern "system" fn(u64, u64, *const u8) -> NTSTATUS> = self.ntdll.get(sym_name).map_err(|_| MapErr::GetSymbol(sym_name.into()))?;
-            Ok(ntopen(target_jmp, func.victim_func.as_u64(), func.original_bytes.as_ptr()))
+            let ntopen: Symbol<extern "system" fn() -> NTSTATUS> = self.lib_hook.get(FUNC_HOOK_NAME).map_err(|_| MapErr::GetSymbol(FUNC_HOOK_NAME.into()))?;
+            Ok(ntopen())
         }
     }
 }

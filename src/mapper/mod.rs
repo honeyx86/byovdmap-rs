@@ -2,8 +2,6 @@ pub mod cr3;
 pub mod module;
 pub mod err;
 pub mod hook;
-
-use std::arch::global_asm;
 use std::ffi::CString;
 use std::io::Error;
 use libloading::Library;
@@ -23,6 +21,7 @@ use crate::driver::DeviceDriver;
 use crate::DriverMap;
 use err::MapErr;
 use module::get_all_modules;
+use crate::mapper::hook::DLL_HOOK;
 use crate::mapper::module::{get_module_from_modules, SystemModule};
 
 pub enum TypeOfRw {
@@ -30,7 +29,7 @@ pub enum TypeOfRw {
     Virtual,
 }
 
-#[derive(Clone, Copy, PartialOrd, PartialEq, Eq, Ord)]
+#[derive(Clone, Copy, PartialOrd, PartialEq, Eq, Ord, Debug)]
 pub enum HookMode {
     OnExAllocPool,
     OnCustomHandler,
@@ -52,8 +51,7 @@ pub struct VulnDriverMap<'a, T: DriverMap> {
     func_hook: Option<FuncHook>,
     ex_alloc_pool: VirtAddr,
     free_pool: VirtAddr,
-    custom_handler: VirtAddr,
-    ntdll: Library,
+    lib_hook: Library,
     cr3: Option<PhysAddr>
 }
 
@@ -103,6 +101,10 @@ impl<'a, T: DriverMap> LdrDriver<'a, T> {
 }
 
 impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
+    pub fn cr3(&self) -> Option<PhysAddr> {
+        self.cr3
+    }
+
     fn raw_read_memory(&mut self, addr: u64, buf: &mut [u8]) -> Result<(), T::E> {
         self.mapper.read_memory(self.driver, addr, buf)
     }
@@ -146,16 +148,6 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         let free_pool = self.get_func_addr("ntoskrnl.exe", r"C:\Windows\System32\ntoskrnl.exe", "ExFreePool")?;
         self.ex_alloc_pool = ex_alloc_pool;
         self.free_pool = free_pool;
-        unsafe {
-            println!("handler_size: {:#p}", handler_size as *const u8);
-            let handler_size = handler_size();
-            println!("handler_size: {}", handler_size);
-            let mut handler_bytes = vec![0u8; handler_size];
-            copy_handler(handler_bytes.as_mut_ptr());
-            let custom_handler = VirtAddr::new(self.raw_allocate_pool(POOL_TYPE::NonPagedPoolExecute, handler_size)?);
-            self.vuln_write_memory(custom_handler, &handler_bytes)?;
-            self.custom_handler = custom_handler;
-        }
         Ok(())
     }
 
@@ -167,19 +159,16 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     // }
 
     pub fn new(mapper: T, name: String, driver: &'a DeviceDriver) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
-        let ntdll = unsafe {Library::new("ntdll.dll").map_err(MapErr::LoadModule)?};
+        let lib_hook = unsafe {Library::new(DLL_HOOK).map_err(MapErr::LoadModule)?};
         let mut this = Self {
             name, driver, mapper,
             cr3: None,
             loaded: Vec::new(),
             func_hook: None,
-            ntdll,
+            lib_hook,
             ex_alloc_pool: VirtAddr::zero(),
             free_pool: VirtAddr::zero(),
-            custom_handler: VirtAddr::zero(),
         };
-
-        println!("Created new vuln driver35353");
         match T::TYPE_OF_RW {
             TypeOfRw::Virtual => {},
             TypeOfRw::Physical => {
@@ -206,18 +195,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
 }
 
 
-global_asm!(include_str!("shellcode.asm"));
-
-unsafe extern "C" {
-    pub fn handler_size() -> usize;
-    pub fn copy_handler(dst: *mut u8);
-}
-
 impl<'a, T: DriverMap> Drop for VulnDriverMap<'a, T> {
     fn drop(&mut self) {
-        if !self.custom_handler.is_null() {
-            self.free_pool(self.custom_handler.as_u64()).unwrap_or_else(|_|panic!("failed to free custom handler"));
-        }
         if let Some(hook) = self.func_hook.take() {
             match self.vuln_write_memory(hook.victim_func, &hook.original_bytes) {
                 Ok(()) => {},
@@ -239,7 +218,9 @@ impl<'a, T: DriverMap> LoaderBackend for VulnDriverMap<'a, T> {
     }
 
     fn alloc(&mut self, size: usize, _protect: MemoryProtect) -> Result<u64, Self::E> {
-        self.raw_allocate_pool(POOL_TYPE::NonPagedPoolExecute, size)
+        let result = self.raw_allocate_pool(POOL_TYPE::NonPagedPoolExecute, size)?;
+        println!("alloc = {:#x} ; {:#x}", size, result);
+        Ok(result)
     }
 
     fn free(&mut self, addr: u64, _size: usize) -> Result<(), Self::E> {
@@ -271,6 +252,6 @@ impl<'a, T: DriverMap> LoaderBackend for VulnDriverMap<'a, T> {
     }
 
     fn execute(&mut self, addr: u64, _arg: HashMap<MfsRegister, u64>) -> Result<i32, Self::E> {
-        self.call_custom_handler(addr)
+        self.call_custom_handler(VirtAddr::new(addr))
     }
 }
