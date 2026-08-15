@@ -219,7 +219,6 @@ impl<'a, T: DriverMap> LoaderBackend for VulnDriverMap<'a, T> {
 
     fn alloc(&mut self, size: usize, _protect: MemoryProtect) -> Result<u64, Self::E> {
         let result = self.raw_allocate_pool(POOL_TYPE::NonPagedPoolExecute, size)?;
-        println!("alloc = {:#x} ; {:#x}", size, result);
         Ok(result)
     }
 

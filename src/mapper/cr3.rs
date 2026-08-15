@@ -70,10 +70,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         for phys_addr in (0x1000..0x100000).step_by(PAGE_SIZE as usize) {
             match self.raw_read_memory(phys_addr, &mut page_buf) {
                 Ok(()) => {},
-                Err(e) => {
-                    println!("pas facile : {:?}", e);
-                    continue;
-                }
+                Err(_) => continue,
             }
             let jmp_bytes = u64::from_le_bytes([page_buf[0], page_buf[1], page_buf[2], page_buf[3], page_buf[4], page_buf[5], page_buf[6], page_buf[7]]);
             if 0x00000001000600E9 != (0xffffffffffff00ff & jmp_bytes) {

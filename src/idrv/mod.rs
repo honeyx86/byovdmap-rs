@@ -3,7 +3,6 @@ use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE};
 use crate::driver::{DeviceDriver, WinDriver};
 
 pub mod intel;
-pub mod winring0;
 pub mod atszio;
 
 pub fn drv_is_run(sym_name: &str) -> bool {

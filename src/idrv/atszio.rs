@@ -4,7 +4,7 @@ use winkernl_rs::sys::{PAGE_SIZE, PVOID};
 use x86_64::PhysAddr;
 use crate::driver::{DeviceDriver, WinDriver};
 use crate::DriverMap;
-use crate::example::new_driver;
+use crate::idrv::new_driver;
 use crate::mapper::{TypeOfRw, VulnDriverMap};
 use crate::mapper::err::MapErr;
 
@@ -104,12 +104,10 @@ impl DriverMap for AsusDriver {
     const TYPE_OF_RW: TypeOfRw = TypeOfRw::Physical;
     type E = io::Error;
     fn read_memory(&mut self, driver: &DeviceDriver, address: u64, buf: &mut [u8]) -> Result<(), Self::E> {
-        println!("addr = {:#x}", address);
         self.read_physical_memory(driver, PhysAddr::new(address), buf)
     }
 
     fn write_memory(&mut self, driver: &DeviceDriver, address: u64, buf: &[u8]) -> Result<(), Self::E> {
-        println!("addr = {:#x}", address);
         self.write_physical_memory(driver, PhysAddr::new(address), buf)
     }
 }
