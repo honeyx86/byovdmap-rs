@@ -13,5 +13,5 @@ pub fn new_driver(sym_name: &str, svc_name: &str, path: &str) -> Result<WinDrive
     if drv_is_run(sym_name) {
         return Err(io::Error::new(io::ErrorKind::AlreadyExists, "Driver is already loaded; fix this and re try to load"));
     }
-    WinDriver::new(svc_name, path, true, sym_name, GENERIC_READ | GENERIC_WRITE)
+    WinDriver::new(svc_name, path, None, sym_name, GENERIC_READ | GENERIC_WRITE)
 }

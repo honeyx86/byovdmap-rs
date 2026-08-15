@@ -5,6 +5,12 @@ use windows_sys::Win32::System::Services::*;
 use windows_sys::Win32::System::SystemServices::*;
 use crate::api::API_TABLE;
 use crate::helper::{opt_str_to_wide, to_wide};
+use crate::service::custom::CustomServiceDriver;
+
+pub enum ServiceDesc {
+    WinService(WinService),
+    Custom(CustomServiceDriver),
+}
 
 bitflags::bitflags! {
     #[derive(Clone, Copy, PartialOrd, PartialEq, Eq, Ord)]
@@ -100,7 +106,7 @@ impl ScManager {
     }
 
 
-    pub fn create_service(&self, config: ServiceConfig<'_>, delete_in_drop: bool) -> Result<Service, Error> {
+    pub fn create_service(&self, config: ServiceConfig<'_>, delete_in_drop: bool) -> Result<WinService, Error> {
         let name = to_wide(config.name);
         let display_name = config.display_name.map(to_wide);
         let bin_path = to_wide(config.binary_path);
@@ -114,22 +120,22 @@ impl ScManager {
         if handle.is_null() {
             return Err(Error::last_os_error());
         }
-        Ok(Service { handle, delete_in_drop })
+        Ok(WinService { handle, delete_in_drop })
     }
 
-    pub fn open_service(&self, service_name: &str, access: ServiceAccess) -> Result<Service, Error> {
+    pub fn open_service(&self, service_name: &str, access: ServiceAccess) -> Result<WinService, Error> {
         let service_name = to_wide(service_name);
         let handle = API_TABLE.open_service_w(self.handle, service_name.as_ptr(), access.bits());
         if handle.is_null() {
             return Err(Error::last_os_error());
         }
-        Ok(Service {
+        Ok(WinService {
             handle,
             delete_in_drop: false,
         })
     }
 
-    pub fn create_driver(&self, name: &str, path: &str, access: ServiceAccess, delete_in_drop: bool) -> Result<Service, Error> {
+    pub fn create_driver(&self, name: &str, path: &str, access: ServiceAccess, delete_in_drop: bool) -> Result<WinService, Error> {
         self.create_service(ServiceConfig {
             name,
             display_name: None,
@@ -143,12 +149,12 @@ impl ScManager {
 }
 
 
-pub struct Service {
+pub struct WinService {
     handle: SC_HANDLE,
     delete_in_drop: bool,
 }
 
-impl Drop for Service {
+impl Drop for WinService {
     fn drop(&mut self) {
         if self.delete_in_drop {
             self.stop().unwrap();
@@ -158,7 +164,7 @@ impl Drop for Service {
     }
 }
 
-impl Service {
+impl WinService {
     pub fn start(&self) -> Result<(), Error> {
         let result = API_TABLE.start_service_w(self.handle);
         if result == 0 {
@@ -190,7 +196,6 @@ impl Service {
         if result == 0 {
             return Err(Error::last_os_error());
         }
-
         Ok(())
     }
 
@@ -199,7 +204,6 @@ impl Service {
         if result == 0 {
             return Err(Error::last_os_error());
         }
-
         Ok(())
     }
 }

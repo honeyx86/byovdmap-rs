@@ -2,7 +2,7 @@ use std::ffi::CString;
 use std::mem::transmute;
 use once_cell::sync::Lazy;
 use windows_sys::core::*;
-use windows_sys::Win32::Foundation::HANDLE;
+use windows_sys::Win32::Foundation::{HANDLE, NTSTATUS, UNICODE_STRING};
 use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 use windows_sys::Win32::System::LibraryLoader::*;
 use windows_sys::Win32::System::Services::*;
@@ -37,7 +37,9 @@ pub type DeviceIoControlFn = extern "system" fn(h_device: HANDLE, io_control_cod
 ) -> BOOL;
 
 pub type OpenServiceWFn = extern "system" fn(h_scm: SC_HANDLE, service_name: PCWSTR, desired_access: u32) -> SC_HANDLE;
-
+pub type NtLoadDriverFn = extern "system" fn(driver_service_name: *mut UNICODE_STRING) -> NTSTATUS;
+pub type NtUnloadDriverFn = extern "system" fn(driver_service_name: *mut UNICODE_STRING) -> NTSTATUS;
+pub type RtlAdjustPrivilegeFn = extern "system" fn(privilege: u32, enable: u32, current_thread: u32, enabled: *mut u32) -> NTSTATUS;
 pub struct ApiTable {
     open_sc_manager_w: Lazy<OpenSCManagerWFn>,
     close_service_handle: Lazy<CloseServiceHandleFn>,
@@ -50,6 +52,9 @@ pub struct ApiTable {
     global_memory_status_ex: Lazy<GlobalMemoryStatusExFn>,
     device_io_control: Lazy<DeviceIoControlFn>,
     open_service_w: Lazy<OpenServiceWFn>,
+    nt_load_driver: Lazy<NtLoadDriverFn>,
+    nt_unload_driver: Lazy<NtUnloadDriverFn>,
+    rtl_adjust_privilege: Lazy<RtlAdjustPrivilegeFn>,
 }
 
 
@@ -122,6 +127,18 @@ impl ApiTable {
     pub fn open_service_w(&self, h_scm: SC_HANDLE, lpservicename: PCWSTR, desired_access: u32) -> SC_HANDLE {
         (self.open_service_w)(h_scm, lpservicename, desired_access)
     }
+
+    pub fn nt_load_driver(&self, driver_name: *mut UNICODE_STRING) -> NTSTATUS {
+        (self.nt_load_driver)(driver_name)
+    }
+
+    pub fn nt_unload_driver(&self, driver_name: *mut UNICODE_STRING) -> NTSTATUS {
+        (self.nt_unload_driver)(driver_name)
+    }
+
+    pub fn rtl_adjust_privilege(&self, privilege: u32, enable: u32, current_thread: u32, enabled: *mut u32) -> NTSTATUS {
+        (self.rtl_adjust_privilege)(privilege, enable, current_thread, enabled)
+    }
 }
 
 pub fn get_func(module_name: &str, func_name: &str) -> unsafe extern "system" fn() -> isize {
@@ -154,6 +171,9 @@ pub static API_TABLE: ApiTable = unsafe {
         close_handle: Lazy::new(|| transmute(get_func("Kernel32.dll", "CloseHandle"))),
         global_memory_status_ex: Lazy::new(|| transmute(get_func("Kernel32.dll", "GlobalMemoryStatusEx"))),
         device_io_control: Lazy::new(|| transmute(get_func("Kernel32.dll", "DeviceIoControl"))),
-        open_service_w: Lazy::new(|| transmute(get_func("Advapi32.dll", "OpenServiceW")))
+        open_service_w: Lazy::new(|| transmute(get_func("Advapi32.dll", "OpenServiceW"))),
+        nt_load_driver: Lazy::new(|| transmute(get_func("ntdll.dll", "NtLoadDriver"))),
+        nt_unload_driver: Lazy::new(|| transmute(get_func("ntdll.dll", "NtUnloadDriver"))),
+        rtl_adjust_privilege: Lazy::new(|| transmute(get_func("ntdll.dll", "RtlAdjustPrivilege"))),
     }
 };

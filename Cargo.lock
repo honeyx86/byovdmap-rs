@@ -26,6 +26,7 @@ dependencies = [
  "peload-rs",
  "windows-sys",
  "winkernl-rs",
+ "winreg",
  "x86_64",
 ]
 

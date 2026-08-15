@@ -3,34 +3,30 @@ use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Storage::FileSystem::*;
 use crate::api::API_TABLE;
 use crate::helper::to_wide;
-use crate::service::{ScManager, Service, ServiceAccess};
+use crate::service::{ScManager, WinService, ServiceAccess, ServiceDesc};
+use crate::service::custom::CustomServiceDriver;
 
 pub struct WinDriver {
-    service: Service,
+    service: ServiceDesc,
     device: DeviceDriver,
 }
 
 
-impl Drop for WinDriver {
-    fn drop(&mut self) {
-        self.service.stop().unwrap();
-    }
-}
 
 impl WinDriver {
-    pub fn new(name: &str, binary_path: &str, delete_svc_in_drop: bool, sym_name: &str, sym_access: u32) -> Result<Self, Error> {
-        let scm = ScManager::open(None, None, crate::service::ScmAccess::CREATE_SERVICE)?;
-        let access = ServiceAccess::START | ServiceAccess::STOP | ServiceAccess::QUERY_STATUS | ServiceAccess::DELETE;
-        let service = match scm.create_driver(name, binary_path, access, delete_svc_in_drop) {
-            Ok(service) => service,
-            Err(e) => {
-                match e {
-                    e if e.raw_os_error() == Some(ERROR_SERVICE_EXISTS.cast_signed()) => scm.open_service(name, access)?,
-                    e => return Err(e),
-                }
+    pub fn new(service_name: &str, binary_path: &str, win_delete_in_drop: Option<bool>, sym_name: &str, sym_access: u32) -> Result<Self, Error> {
+        let service = match win_delete_in_drop {
+            Some(delete_in_drop) => {
+                let scm = ScManager::open(None, None, crate::service::ScmAccess::CREATE_SERVICE)?;
+                let access = ServiceAccess::START | ServiceAccess::STOP | ServiceAccess::QUERY_STATUS | ServiceAccess::DELETE;
+                let service = scm.create_driver(service_name, binary_path, access, delete_in_drop)?;
+                service.start()?;
+                ServiceDesc::WinService(service)
+            }
+            None => {
+                ServiceDesc::Custom(CustomServiceDriver::new(service_name, binary_path)?)
             }
         };
-        service.start()?;
         let device = DeviceDriver::new(sym_name, sym_access)?;
         Ok(Self {
             service,
@@ -38,16 +34,16 @@ impl WinDriver {
         })
     }
 
-    pub fn from_service(service: Service, sym_name: &str, sym_acc: u32) -> Result<Self, Error> {
+    pub fn from_win_service(service: WinService, sym_name: &str, sym_acc: u32) -> Result<Self, Error> {
         service.start()?;
         let device = DeviceDriver::new(sym_name, sym_acc)?;
         Ok(Self {
-            service,
+            service: ServiceDesc::WinService(service),
             device,
         })
     }
 
-    pub fn service(&self) -> &Service {
+    pub fn service(&self) -> &ServiceDesc {
         &self.service
     }
     
