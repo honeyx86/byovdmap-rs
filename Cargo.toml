@@ -14,3 +14,4 @@ ntapi = "0.4.3"
 libloading = "0.9.0"
 goblin = { version = "0.10.7", features = ["pe64"] }
 winreg = "0.56.0"
+iced-x86 = { version = "1.21.0", default-features = false, features = ["decoder"] }

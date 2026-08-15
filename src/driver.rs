@@ -63,6 +63,13 @@ impl Drop for DeviceDriver {
     }
 }
 
+
+fn val_to_mut_slice<T>(val: &mut T) -> &mut [u8] {
+    unsafe {
+        core::slice::from_raw_parts_mut(val as *mut T as *mut u8, size_of::<T>())
+    }
+}
+
 impl DeviceDriver {
     pub fn new(sym_name: &str, access: u32) -> Result<Self, Error> {
         let sym_name = to_wide(sym_name);
@@ -91,14 +98,18 @@ impl DeviceDriver {
     }
 
     pub fn ioctl_i_t<T>(&self, code: u32, input: Option<&mut T>, output: Option<&mut [u8]>) -> Result<u32, Error> {
-        let (in_ptr, in_len) = input.map(|v| (v as *const T as _, size_of::<T>() as u32)).unwrap_or((core::ptr::null(), 0));
-        let (out_ptr, out_len) = output.map(|b| (b.as_mut_ptr() as _, b.len() as u32)).unwrap_or((core::ptr::null_mut(), 0));
-        self.raw_ioctl(code, in_ptr, in_len, out_ptr, out_len)
+        let input = input.map(val_to_mut_slice);
+        self.ioctl(code, input, output)
+    }
+
+    pub fn ioctl_o_t<T>(&self, code: u32, input: Option<&mut [u8]>, output: Option<&mut T>) -> Result<u32, Error> {
+        let output = output.map(val_to_mut_slice);
+        self.ioctl(code, input, output)
     }
 
     pub fn ioctl_t<T, R>(&self, code: u32, input: Option<&mut T>, output: Option<&mut R>) -> Result<u32, Error> {
-        let (in_ptr, in_len) = input.map(|v| (v as *const T as _, size_of::<T>() as u32)).unwrap_or((core::ptr::null(), 0));
-        let (out_ptr, out_len) = output.map(|v| (v as *mut R as _, size_of::<R>() as u32)).unwrap_or((core::ptr::null_mut(), 0));
-        self.raw_ioctl(code, in_ptr, in_len, out_ptr, out_len)
+        let input = input.map(val_to_mut_slice);
+        let output = output.map(val_to_mut_slice);
+        self.ioctl(code, input, output)
     }
 }
