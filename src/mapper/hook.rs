@@ -118,7 +118,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         unsafe {
             let ntopen: Symbol<extern "system" fn(PRTL_AVL_TABLE, PVOID) -> PVOID> = self.lib_hook.get(FUNC_HOOK_NAME).map_err(|_| MapErr::GetSymbol(FUNC_HOOK_NAME.into()))?;
             let result = ntopen(table, buf as *mut V as _);
-            Ok(&*(result as *const V))
+            Ok(result as *const V)
         }
     }
 

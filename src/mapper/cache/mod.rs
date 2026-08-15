@@ -77,7 +77,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         for _ in 0..10 {
             let insn = dec.decode();
             if insn.is_ip_rel_memory_operand() {
-                cache_table = Some(insn.ip());
+                cache_table = Some(insn.ip_rel_memory_address());
                 break;
             }
         }
