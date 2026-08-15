@@ -49,6 +49,7 @@ pub struct FuncHook {
 
 pub struct VulnDriverMap<'a, T: DriverMap> {
     name: String,
+    driver_path: String,
     driver: &'a DeviceDriver,
     mapper: T,
     loaded: Vec<SystemModule>,
@@ -118,7 +119,6 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             None => self.raw_write_memory(va.as_u64(), buf)
         }.map_err(MapErr::WriteError)
     }
-
     pub fn get_func_addr(&self, module: &str, module_path: &str, func_name: &str) -> Result<VirtAddr, MapErr<T::E>> {
         let module = get_module_from_modules(module, &self.loaded).map_err(MapErr::GetModule)?;
         let file = std::fs::read(module_path).map_err(MapErr::ReadFile)?;
@@ -146,10 +146,10 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     //     })
     // }
 
-    pub fn new(mapper: T, name: String, driver: &'a DeviceDriver) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
+    pub fn new(mapper: T, name: String, driver_path: String, driver: &'a DeviceDriver) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
         let lib_hook = unsafe {Library::new(DLL_HOOK).map_err(MapErr::LoadModule)?};
         let mut this = Self {
-            name, driver, mapper,
+            name, driver, mapper, driver_path,
             cr3: None,
             loaded: Vec::new(),
             func_hook: None,

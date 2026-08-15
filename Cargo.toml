@@ -3,6 +3,10 @@ name = "byovdmap-rs"
 version = "0.1.0"
 edition = "2024"
 
+[profile.test]
+panic = "unwind"
+
+
 [dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_System_Services", "Win32_Storage", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming"] }
 peload-rs = {path = "../peload-rs"}

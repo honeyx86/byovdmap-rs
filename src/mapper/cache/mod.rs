@@ -1,4 +1,5 @@
 use std::mem::offset_of;
+use goblin::pe::PE;
 use iced_x86::{Decoder, DecoderOptions};
 use peload_rs::backend::LoaderBackend;
 use winkernl_rs::sys::{LIST_ENTRY, NTSTATUS, RTL_AVL_TABLE, ULONG, UNICODE_STRING};
@@ -48,9 +49,6 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     }
 
     pub fn clear_piddb_cache(&mut self) -> Result<(), MapErr<T::E>> {
-        let ntfile = std::fs::read(r"C:\Windows\System32\ntoskrnl.exe").map_err(MapErr::ReadFile)?;
-        let ntospe = goblin::pe::PE::parse(&ntfile).map_err(MapErr::ParsePe)?;
-
         let piddb_cache_table_pat = [
             PatternSearch {
                 pattern: vec![Some(0x66), Some(0x03), Some(0xD2), Some(0x48), Some(0x8D), Some(0x0D)],
@@ -81,9 +79,10 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
                 break;
             }
         }
+        let drv_data = std::fs::read(&self.driver_path).map_err(MapErr::ReadFile)?;
+        let drv_pe = PE::parse(&drv_data).map_err(MapErr::ParsePe)?;
+        let timestamp = drv_pe.header.coff_header.time_date_stamp;
         let cache_table = cache_table.ok_or(MapErr::PiddbCacheInvalid)?;
-
-        let timestamp = ntospe.header.coff_header.time_date_stamp;
         let drv_name = self.name.clone();
         let finded = self.find_and_delete_piddbcache_avl(cache_table, timestamp, &drv_name)?;
         if finded.is_null() {

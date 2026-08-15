@@ -40,9 +40,10 @@ pub mod test {
     #[test]
     pub fn intel_drivers_sym_drv() {
         const NAME: &str = "fall24";
-        let intl = IntelDriver::new(NAME, r"C:\code\test\intel.sys").unwrap();
+        const PATH: &str = r"C:\code\test\intel.sys";
+        let intl = IntelDriver::new(NAME, PATH).unwrap();
         println!("step1");
-        let intel = IntelDriver::create_vuln_mapper(NAME.into(), &intl).unwrap_or_else(|e|panic!("failed to create vuln mapper : {e}"));
+        let intel = IntelDriver::create_vuln_mapper(NAME.into(), PATH.into(), &intl).unwrap_or_else(|e|panic!("failed to create vuln mapper : {e}"));
         println!("step2");
         let mut vuln = intel.map_unsigned_driver(include_bytes!("../example/bin/symname.dll").to_vec()).unwrap_or_else(|e|panic!("failed to map vuln driver : {e:?}"));
         println!("step3");
@@ -53,8 +54,9 @@ pub mod test {
     #[test]
     pub fn asus_drivers() {
         const NAME: &str = "fall26";
-        let asus = AsusDriver::new(NAME, r"C:\code\test\asus.sys").unwrap();
-        let asus = AsusDriver::create_vuln_mapper(NAME.into(), &asus).unwrap();
+        const PATH: &str = r"C:\code\test\asus.sys";
+        let asus = AsusDriver::new(NAME, PATH).unwrap();
+        let asus = AsusDriver::create_vuln_mapper(NAME.into(), PATH.into(), &asus).unwrap();
         let mut vuln = asus.map_unsigned_driver(include_bytes!("../example/bin/drvhello.dll").to_vec()).unwrap();
         let status = vuln.call_entry_point().unwrap();
         println!("call entry point: {}", status);
