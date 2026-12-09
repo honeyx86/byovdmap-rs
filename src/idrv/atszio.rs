@@ -94,15 +94,17 @@ impl AsusDriver {
         new_driver(SYM_NAME, svc_name, path)
     }
 
-    pub fn create_vuln_mapper(name: String, drv_path: String, driver: &WinDriver) -> Result<VulnDriverMap<'_, Self>, MapErr<io::Error>> {
-        VulnDriverMap::new(Self, name, drv_path, driver.device_ctrl())
+    pub fn create_vuln_mapper(drv_path: String, driver: &WinDriver) -> Result<VulnDriverMap<'_, Self>, MapErr<io::Error>> {
+        VulnDriverMap::new(Self, drv_path, driver.device_ctrl())
     }
 }
 
 
 impl DriverMap for AsusDriver {
-    const TYPE_OF_RW: TypeOfRw = TypeOfRw::Physical;
     type E = io::Error;
+    fn type_of_rw(&mut self) -> TypeOfRw {
+        TypeOfRw::Physical
+    }
     fn read_memory(&mut self, driver: &DeviceDriver, address: u64, buf: &mut [u8]) -> Result<(), Self::E> {
         self.read_physical_memory(driver, PhysAddr::new(address), buf)
     }

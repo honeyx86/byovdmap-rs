@@ -39,15 +39,12 @@ pub fn get_all_modules() -> Result<Vec<SystemModule>, Error> {
         let count = modules.NumberOfModules as usize;
         let first = ptr::addr_of!(modules.Modules) as *const RTL_PROCESS_MODULE_INFORMATION;
         let entries = slice::from_raw_parts(first, count);
-        let result = entries
-            .iter()
-            .filter_map(|module| {
-                let path = CStr::from_ptr(module.FullPathName.as_ptr() as *const i8).to_str().ok()?;
-                let offset = module.OffsetToFileName as usize;
-                let filename = path.get(offset..)?;
-                Some(SystemModule::new(path.to_owned(), filename.to_owned(), module.ImageBase as u64, module.ImageSize as usize))
-            })
-            .collect();
+        let result = entries.iter().filter_map(|module| {
+            let path = CStr::from_ptr(module.FullPathName.as_ptr() as *const i8).to_str().ok()?;
+            let offset = module.OffsetToFileName as usize;
+            let filename = path.get(offset..)?;
+            Some(SystemModule::new(path.to_owned(), filename.to_owned(), module.ImageBase as u64, module.ImageSize as usize))
+        }).collect();
         Ok(result)
     }
 }

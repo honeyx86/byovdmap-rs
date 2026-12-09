@@ -93,6 +93,6 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
                 return Ok(());
             }
         }
-        Err(MapErr::NotFindedCr3)
+        Err(MapErr::Cr3NotFound)
     }
 }
