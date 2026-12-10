@@ -143,6 +143,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         self.ex_release_resource_lite = self.get_func_addr(MODULE_NAME, MODULE_PATH, "ExReleaseResourceLite")?;
         self.clear_piddb_cache()?;
         self.clear_wdfilter_driver()?;
+        self.clear_kernel_buckets()?;
         Ok(())
     }
 
