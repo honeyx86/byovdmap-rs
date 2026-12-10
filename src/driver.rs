@@ -112,4 +112,8 @@ impl DeviceDriver {
         let output = output.map(val_to_mut_slice);
         self.ioctl(code, input, output)
     }
+
+    pub fn handle(&self) -> HANDLE {
+        self.handle
+    }
 }

@@ -1,6 +1,7 @@
 pub mod wdfilter;
 pub mod piddb;
 pub mod bucket;
+pub mod mmunloaded;
 
 use goblin::pe::PE;
 use winkernl_rs::sys::{LIST_ENTRY, NTSTATUS, UNICODE_STRING};
@@ -29,7 +30,7 @@ struct PatternSearch {
 
 
 impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
-    pub fn find_pattern_absolute(&mut self, addr: VirtAddr, size: usize, patterns: &[PatternSearch]) -> Result<Option<u64>, MapErr<T::E>> {
+    fn find_pattern_absolute(&mut self, addr: VirtAddr, size: usize, patterns: &[PatternSearch]) -> Result<Option<u64>, MapErr<T::E>> {
         let mut buffer = vec![0u8; size];
         self.vuln_read_memory(addr, &mut buffer)?;
 

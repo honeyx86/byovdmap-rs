@@ -144,6 +144,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         self.clear_piddb_cache()?;
         self.clear_wdfilter_driver()?;
         self.clear_kernel_buckets()?;
+        self.clear_mm_unload_driver()?;
         Ok(())
     }
 

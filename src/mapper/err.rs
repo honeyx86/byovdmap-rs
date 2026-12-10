@@ -2,6 +2,7 @@ use std::fmt::{Debug, Display, Formatter};
 use std::io::Error;
 use winkernl_rs::memory::pagewalk::WalkErr;
 
+#[derive(Debug)]
 pub enum MapErr<E> {
     InvalidPml4,
     InvalidPdpt,
@@ -39,6 +40,8 @@ pub enum MapErr<E> {
     BucketListLockRefNotFound,
     BucketListLockRelNotFound,
     KBucketListNotFound,
+    NtQueryFailed(i32),
+    ObjectHandleNotFound,
 }
 
 impl<E: Display> Display for MapErr<E> {
@@ -79,53 +82,14 @@ impl<E: Display> Display for MapErr<E> {
             Self::BucketListRefNotFound => write!(f, "Kernel hash bucket list reference not found"),
             Self::BucketListLockRefNotFound => write!(f, "Kernel hash bucket list lock reference not found"),
             Self::KBucketListNotFound => write!(f, "Kernel hash bucket list entry not found"),
-            Self::BucketListLockRelNotFound => write!(f, "Kernel hash bucket list lock relocation not found")
+            Self::BucketListLockRelNotFound => write!(f, "Kernel hash bucket list lock relocation not found"),
+            Self::NtQueryFailed(status) => write!(f, "NtQuerySystemInformation failed: {:#x}", status),
+            Self::ObjectHandleNotFound => write!(f, "Object handle not found"),
         }
     }
 }
 
-impl<E: Debug> Debug for MapErr<E> {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidPml4 => write!(f, "InvalidPml4"),
-            Self::InvalidPdpt => write!(f, "InvalidPdpt"),
-            Self::InvalidPd => write!(f, "InvalidPd"),
-            Self::InvalidPt => write!(f, "InvalidPt"),
-            Self::ReadError(e) => f.debug_tuple("ReadError").field(e).finish(),
-            Self::WriteError(e) => f.debug_tuple("WriteError").field(e).finish(),
-            Self::ModuleNotFound(e) => f.debug_tuple("ModuleNotFound").field(e).finish(),
-            Self::Cr3NotFound => write!(f, "Cr3NotFound"),
-            Self::ParsePeError(e) => f.debug_tuple("ParsePeError").field(e).finish(),
-            Self::ReadFileError(e) => f.debug_tuple("ReadFileError").field(e).finish(),
-            Self::ExportNotFound(name) => f.debug_tuple("ExportNotFound").field(name).finish(),
-            Self::AddressOutOfRange => write!(f, "AddressOutOfRange"),
-            Self::AllocationFailed => write!(f, "AllocationFailed"),
-            Self::SymbolNotFound(name) => f.debug_tuple("SymbolNotFound").field(name).finish(),
-            Self::ModuleLoadError(e) => f.debug_tuple("ModuleLoadError").field(e).finish(),
-            Self::RawModuleLoadError(e) => f.debug_tuple("RawModuleLoadError").field(e).finish(),
-            Self::FileNameError(e) => f.debug_tuple("FileNameError").field(e).finish(),
-            Self::InvalidMode => write!(f, "InvalidMode"),
-            Self::PiddbCacheTableNotFound => write!(f, "PiddbCacheTableNotFound"),
-            Self::PiddbCacheLockNotFound => write!(f, "PiddbCacheLockNotFound"),
-            Self::PiddbCacheInvalid => write!(f, "PiddbCacheInvalid"),
-            Self::PiddbEntryNotFound => write!(f, "PiddbEntryNotFound"),
-            Self::PiddbEntryDeletionFailed => write!(f, "PiddbEntryDeletionFailed"),
-            Self::ExAcquireError => write!(f, "ExAcquireError"),
-            Self::RuntimeDriversListNotFound => write!(f, "RuntimeDriversListNotFound"),
-            Self::RuntimeDriversCountNotFound => write!(f, "RuntimeDriversCountNotFound"),
-            Self::FreeDriversInfoExNotFound => write!(f, "FreeDriversInfoExNotFound"),
-            Self::ResolveRuntimeDriversList => write!(f, "ResolveRuntimeDriversList"),
-            Self::ResolveRuntimeDriversListCount => write!(f, "ResolveRuntimeDriversListCount"),
-            Self::ResolveFreeDriverInfoEx => write!(f, "ResolveFreeDriverInfoEx"),
-            Self::RemoveRuntDrvList => write!(f, "RemoveRuntDrvList"),
-            Self::InvalidMagicDriverData => write!(f, "InvalidMagicDriverData"),
-            Self::BucketListRefNotFound => write!(f, "BucketListRefNotFound"),
-            Self::BucketListLockRefNotFound => write!(f, "BucketListLockRefNotFound"),
-            Self::KBucketListNotFound => write!(f, "KBucketListNotFound"),
-            Self::BucketListLockRelNotFound => write!(f, "BucketListLockRelNotFound")
-        }
-    }
-}
+
 
 impl<E> From<WalkErr<E>> for MapErr<E> {
     fn from(error: WalkErr<E>) -> Self {
