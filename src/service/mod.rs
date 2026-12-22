@@ -2,7 +2,7 @@ pub mod custom;
 
 use std::io::Error;
 use windows_sys::Win32::System::Services::*;
-use windows_sys::Win32::System::SystemServices::*;
+use winkernl_rs::sys::SERVICE_INTERACTIVE_PROCESS;
 use crate::api::API_TABLE;
 use crate::helper::{opt_str_to_wide, to_wide};
 use crate::service::custom::CustomServiceDriver;

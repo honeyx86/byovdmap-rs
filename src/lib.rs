@@ -1,4 +1,3 @@
-use x86_64::VirtAddr;
 use crate::driver::DeviceDriver;
 use crate::mapper::TypeOfRw;
 

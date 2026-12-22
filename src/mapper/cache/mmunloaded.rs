@@ -9,6 +9,8 @@ use crate::mapper::VulnDriverMap;
 
 impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     pub fn clear_mm_unload_driver(&mut self) -> Result<(), MapErr<T::E>> {
+        #[cfg(feature = "logs")]
+        log::info!("Clearing MmUnloadDriver...");
         unsafe {
             let mut buf = vec![0u8; 160];
             let mut buf_size = buf.len() as u32;
@@ -31,6 +33,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
                     continue;
                 }
                 if handle.HandleValue as u64 == self.driver.handle() as u64 {
+                    #[cfg(feature = "logs")]
+                    log::debug!("handle found ({:#x})", handle.Object as u64);
                     object = Some(handle.Object as u64);
                     break
                 }
@@ -41,6 +45,13 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             let driver_object = self.read_memory_t::<u64>(device_object + 8)?;
             let driver_section = self.read_memory_t::<u64>(driver_object + 0x28)?;
             let mut driver_base_name = self.read_memory_t::<UNICODE_STRING>(driver_section + 0x58)?;
+            #[cfg(feature = "logs")]
+            {
+                log::debug!("device object at address {:#x}", device_object);
+                log::debug!("driver object at address {:#x}", driver_object);
+                log::debug!("driver section at address {:#x}", driver_section);
+                log::debug!("driver base name found at address {:#x} - len = {:#x}", driver_base_name.Buffer as u64, driver_base_name.Length);
+            }
             driver_base_name.Length = 0;
             self.write_memory_t(driver_section + 0x58, driver_base_name)?;
         }

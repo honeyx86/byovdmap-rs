@@ -75,21 +75,41 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     }
 
     pub fn clear_piddb_cache(&mut self) -> Result<(), MapErr<T::E>> {
+        #[cfg(feature = "logs")]
+        log::info!("Clearing piddb cache...");
         let cache_table = self.get_piddb_cache_table()?;
+        #[cfg(feature = "logs")]
+        log::debug!("Cache table found at address {:#x}", cache_table);
         let lock = self.get_piddb_lock()?;
+        #[cfg(feature = "logs")]
+        {
+            log::debug!("Piddb Lock found at address {:#x}", lock);
+            log::info!("Acquire Lock");
+        }
         let locked = RsrcAcquired::new(self, lock as _)?;
         let drv_data = std::fs::read(&locked.mapper.driver_path).map_err(MapErr::ReadFileError)?;
         let drv_pe = PE::parse(&drv_data).map_err(MapErr::ParsePeError)?;
         let timestamp = drv_pe.header.coff_header.time_date_stamp;
         let file_name = Path::new(&locked.mapper.driver_path).file_name().unwrap().to_string_lossy().to_string();
+        #[cfg(feature = "logs")]
+        {
+            log::debug!("Pe Timestamp = {:#x}", timestamp);
+            log::debug!("Filename = {}", file_name);
+        }
         let finded = locked.mapper.find_piddbcache_avl(cache_table, timestamp, &file_name)?;
         if finded.is_null() {
             return Err(MapErr::PiddbEntryNotFound);
         }
         let finded = finded as u64;
+        #[cfg(feature = "logs")]
+        log::debug!("PiddbEntry found at address {:#x}", finded);
         let list = locked.mapper.read_memory_t::<LIST_ENTRY>(finded + offset_of!(PiDDBCacheEntry, list) as u64)?;
         let back = list.Blink as u64;
         let next = list.Flink as u64;
+        #[cfg(feature = "logs")]
+        {
+            log::debug!("PiDDB list entry = (back = {:#x}, next = {:#x})", back, next);
+        }
         locked.mapper.write_memory_t(back + offset_of!(LIST_ENTRY, Flink) as u64, next)?;
         locked.mapper.write_memory_t(next + offset_of!(LIST_ENTRY, Blink) as u64, back)?;
         let res = locked.mapper.call_rtl_delete_elm(cache_table as _, finded as _)?;
@@ -98,6 +118,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         }
         let delete_count_addr = cache_table + offset_of!(RTL_AVL_TABLE, DeleteCount) as u64;
         let delete_count = locked.mapper.read_memory_t::<ULONG>(delete_count_addr)?;
+        #[cfg(feature = "logs")]
+        log::debug!("delete count = {delete_count}");
         if delete_count > 0 {
             locked.mapper.write_memory_t::<ULONG>(delete_count_addr, delete_count - 1)?;
         }
