@@ -3,7 +3,7 @@ use windows_sys::Win32::Foundation::HANDLE;
 use winkernl_rs::sys::{PAGE_SIZE, PVOID};
 use x86_64::PhysAddr;
 use crate::driver::{DeviceDriver, WinDriver};
-use crate::DriverMap;
+use crate::{DriverMap, ExecuteMode};
 use crate::idrv::new_driver;
 use crate::mapper::{TypeOfRw, VulnDriverMap};
 use crate::mapper::err::MapErr;
@@ -95,7 +95,7 @@ impl AsusDriver {
     }
 
     pub fn create_vuln_mapper(drv_path: String, driver: &WinDriver) -> Result<VulnDriverMap<'_, Self>, MapErr<io::Error>> {
-        VulnDriverMap::new(Self, drv_path, driver.device_ctrl())
+        VulnDriverMap::new(Self, drv_path, driver.device_ctrl(), ExecuteMode::default(), false)
     }
 }
 

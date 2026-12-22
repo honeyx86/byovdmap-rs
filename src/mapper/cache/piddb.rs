@@ -9,7 +9,7 @@ use winkernl_rs::sys::{LIST_ENTRY, RTL_AVL_TABLE, ULONG, UNICODE_STRING};
 use x86_64::VirtAddr;
 use crate::helper::to_wide;
 use crate::mapper::err::MapErr;
-use crate::mapper::hook::RsrcAcquired;
+use crate::mapper::execute::RsrcAcquired;
 
 impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     pub fn find_piddbcache_avl(&mut self, cache_table: u64, timestamp: u32, name: &str) -> Result<*const PiDDBCacheEntry, MapErr<T::E>> {

@@ -1,7 +1,7 @@
 pub mod cr3;
 pub mod module;
 pub mod err;
-pub mod hook;
+pub mod execute;
 pub mod cache;
 
 use std::ffi::CString;
@@ -21,10 +21,10 @@ use windows_sys::Win32::System::LibraryLoader::{LoadLibraryExA, DONT_RESOLVE_DLL
 use winkernl_rs::sys::POOL_TYPE;
 use x86_64::{PhysAddr, VirtAddr};
 use crate::driver::DeviceDriver;
-use crate::DriverMap;
+use crate::{DriverMap, ExecuteMode};
 use err::MapErr;
 use module::get_all_modules;
-use crate::mapper::hook::DLL_HOOK;
+use crate::mapper::execute::DLL_HOOK;
 use crate::mapper::module::{get_module_from_modules, SystemModule};
 
 pub enum TypeOfRw {
@@ -32,22 +32,11 @@ pub enum TypeOfRw {
     Virtual,
 }
 
-#[derive(Clone, Copy, PartialOrd, PartialEq, Eq, Ord, Debug)]
-pub enum HookMode {
-    OnExAllocPool,
-    OnCustomHandler,
-    OnFreePool,
-    RtlLookupElementGenericTableAvl,
-    RtlDeleteElementGenericTableAvl,
-    ExAcquireResourceExclusiveLite,
-    ExReleaseResourceLite,
-}
-
 #[derive(Clone)]
 pub struct FuncHook {
     pub victim_func: VirtAddr,
     pub original_bytes: Vec<u8>,
-    hook_mod:HookMode,
+    pub func_addr: VirtAddr,
 }
 
 pub struct VulnDriverMap<'a, T: DriverMap> {
@@ -55,7 +44,6 @@ pub struct VulnDriverMap<'a, T: DriverMap> {
     driver: &'a DeviceDriver,
     mapper: T,
     loaded: Vec<SystemModule>,
-    func_hook: Option<FuncHook>,
     ex_alloc_pool: VirtAddr,
     free_pool: VirtAddr,
     rtl_lookup_elm_table_avl: VirtAddr,
@@ -63,7 +51,9 @@ pub struct VulnDriverMap<'a, T: DriverMap> {
     ex_acquire_resource_exclusive_lite: VirtAddr,
     ex_release_resource_lite: VirtAddr,
     lib_hook: Library,
-    cr3: Option<PhysAddr>
+    cr3: Option<PhysAddr>,
+    execute_mode: ExecuteMode<'a, T>,
+    free_on_drop: bool,
 }
 
 fn nt_path_to_win32(path: &str) -> String {
@@ -85,8 +75,8 @@ pub struct LdrDriver<'a, T: DriverMap> {
 impl<'a, T: DriverMap> LdrDriver<'a, T> {
     pub fn call_entry_point(&mut self) -> Result<i32, MapErr<T::E>> {
         let entry = self.ldr.entry_point();
-        let ntstatus = self.ldr.mapper_mut().execute(entry, HashMap::new())?;
-        Ok(ntstatus)
+        let ntstatus = self.ldr.mapper_mut().execute(VirtAddr::new(entry), 0, 0, 0)?;
+        Ok(ntstatus as i32)
     }
 }
 
@@ -97,6 +87,14 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
 
     fn raw_read_memory(&mut self, addr: u64, buf: &mut [u8]) -> Result<(), T::E> {
         self.mapper.read_memory(self.driver, addr, buf)
+    }
+
+    pub fn set_execute_mode(&mut self, mode: ExecuteMode<'a, T>) {
+        self.execute_mode = mode;
+    }
+
+    pub fn execute_mode(&self) -> &ExecuteMode<'a, T> {
+        &self.execute_mode
     }
 
     fn raw_write_memory(&mut self, addr: u64, buf: &[u8]) -> Result<(), T::E> {
@@ -155,13 +153,12 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     //     })
     // }
 
-    pub fn new(mapper: T, driver_path: String, driver: &'a DeviceDriver) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
+    pub fn new(mapper: T, driver_path: String, driver: &'a DeviceDriver, execute_mode: ExecuteMode<'a, T>, free_on_drop: bool) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
         let lib_hook = unsafe {Library::new(DLL_HOOK).map_err(MapErr::ModuleLoadError)?};
         let mut this = Self {
             driver, mapper, driver_path,
             cr3: None,
             loaded: Vec::new(),
-            func_hook: None,
             lib_hook,
             ex_alloc_pool: VirtAddr::zero(),
             free_pool: VirtAddr::zero(),
@@ -169,6 +166,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             rtl_delete_elm_avl: VirtAddr::zero(),
             ex_acquire_resource_exclusive_lite: VirtAddr::zero(),
             ex_release_resource_lite: VirtAddr::zero(),
+            execute_mode,
+            free_on_drop,
         };
         match this.mapper.type_of_rw() {
             TypeOfRw::Virtual => {},
@@ -197,7 +196,11 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
 
 impl<'a, T: DriverMap> Drop for VulnDriverMap<'a, T> {
     fn drop(&mut self) {
-        if let Some(hook) = self.func_hook.take() {
+        let func_hook = match &self.execute_mode {
+            ExecuteMode::Default(n) => n.clone(),
+            ExecuteMode::Callback(_) => None,
+        };
+        if let Some(hook) = func_hook {
             match self.vuln_write_memory(hook.victim_func, &hook.original_bytes) {
                 Ok(()) => {},
                 Err(_) => panic!("failed to write memory : {:#x} - {:#x?}", hook.victim_func, hook.original_bytes),
@@ -253,7 +256,6 @@ impl<'a, T: DriverMap> LoaderBackend for VulnDriverMap<'a, T> {
         let rcx = arg.get(&MfsRegister::Rcx).cloned().unwrap_or_default();
         let rdx = arg.get(&MfsRegister::Rdx).cloned().unwrap_or_default();
         let r8 = arg.get(&MfsRegister::R8).cloned().unwrap_or_default();
-        let r9 = arg.get(&MfsRegister::R9).cloned().unwrap_or_default();
-        self.call_custom_handler(VirtAddr::new(addr), rcx, rdx, r8, r9)
+        self.execute(VirtAddr::new(addr), rcx, rdx, r8).map(|i|i as i32)
     }
 }

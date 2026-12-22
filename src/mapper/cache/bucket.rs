@@ -6,7 +6,7 @@ use x86_64::VirtAddr;
 use crate::DriverMap;
 use crate::mapper::cache::PatternSearch;
 use crate::mapper::err::MapErr;
-use crate::mapper::hook::RsrcAcquired;
+use crate::mapper::execute::RsrcAcquired;
 use crate::mapper::module::get_module_from_modules;
 use crate::mapper::VulnDriverMap;
 

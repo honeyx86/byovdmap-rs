@@ -10,6 +10,7 @@ pub enum MapErr<E> {
     InvalidPt,
     ReadError(E),
     WriteError(E),
+    Execute(E),
     ModuleNotFound(Error),
     Cr3NotFound,
     ParsePeError(goblin::error::Error),
@@ -85,11 +86,10 @@ impl<E: Display> Display for MapErr<E> {
             Self::BucketListLockRelNotFound => write!(f, "Kernel hash bucket list lock relocation not found"),
             Self::NtQueryFailed(status) => write!(f, "NtQuerySystemInformation failed: {:#x}", status),
             Self::ObjectHandleNotFound => write!(f, "Object handle not found"),
+            Self::Execute(e) => write!(f, "Failed to execute ({e})"),
         }
     }
 }
-
-
 
 impl<E> From<WalkErr<E>> for MapErr<E> {
     fn from(error: WalkErr<E>) -> Self {

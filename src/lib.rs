@@ -1,7 +1,7 @@
-#![feature(cstr_display)]
-
+use peload_rs::execute::MfsRegister;
+use peload_rs::hashbrown::HashMap;
 use crate::driver::DeviceDriver;
-use crate::mapper::TypeOfRw;
+use crate::mapper::{FuncHook, TypeOfRw};
 
 pub mod api;
 pub mod service;
@@ -9,6 +9,20 @@ mod helper;
 pub mod driver;
 pub mod mapper;
 pub mod idrv;
+
+
+
+pub enum ExecuteMode<'a, T: DriverMap> {
+    Default(Option<FuncHook>),
+    Callback(&'a dyn Fn(&mut T, &DeviceDriver, u64, HashMap<MfsRegister, u64>) -> Result<u64, T::E>)
+}
+
+
+impl<T: DriverMap> Default for ExecuteMode<'_, T> {
+    fn default() -> Self {
+        ExecuteMode::Default(None)
+    }
+}
 
 pub trait DriverMap {
     type E;
