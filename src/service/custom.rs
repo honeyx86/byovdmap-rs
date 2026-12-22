@@ -19,7 +19,6 @@ impl Drop for CustomServiceDriver {
             RtlInitUnicodeString(&mut unicode, driver_reg_path.as_mut_ptr());
         }
         let result = API_TABLE.nt_unload_driver(&mut unicode);
-        println!("resres = {:#x}", result);
         HKLM.delete_subkey_all(&self.service_path).unwrap();
     }
 }

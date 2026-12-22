@@ -1,10 +1,11 @@
 use std::io;
 use x86_64::{PhysAddr, VirtAddr};
 use crate::driver::{DeviceDriver, WinDriver};
-use crate::{DriverMap, ExecuteMode};
+use crate::DriverMap;
 use super::new_driver;
 use crate::mapper::{TypeOfRw, VulnDriverMap};
 use crate::mapper::err::MapErr;
+use crate::mapper::execute::ExecuteMode;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -113,8 +114,8 @@ impl IntelDriver {
         new_driver(SYM_NAME, svc_name, path)
     }
     
-    pub fn create_vuln_mapper(drv_path: String, driver: &WinDriver) -> Result<VulnDriverMap<'_, Self>, MapErr<io::Error>> {
-        VulnDriverMap::new(Self, drv_path, driver.device_ctrl(), ExecuteMode::default(), false)
+    pub fn create_vuln_mapper<'a>(drv_path: String, driver: &'a WinDriver, execute_mode: ExecuteMode<'a, Self>) -> Result<VulnDriverMap<'a, Self>, MapErr<io::Error>> {
+        VulnDriverMap::new(Self, drv_path, driver.device_ctrl(), execute_mode)
     }
 }
 

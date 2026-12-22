@@ -3,10 +3,11 @@ use windows_sys::Win32::Foundation::HANDLE;
 use winkernl_rs::sys::{PAGE_SIZE, PVOID};
 use x86_64::PhysAddr;
 use crate::driver::{DeviceDriver, WinDriver};
-use crate::{DriverMap, ExecuteMode};
+use crate::DriverMap;
 use crate::idrv::new_driver;
 use crate::mapper::{TypeOfRw, VulnDriverMap};
 use crate::mapper::err::MapErr;
+use crate::mapper::execute::ExecuteMode;
 
 const IOCTL_MAP: u32 = 0x8807200C;
 const IOCTL_UNMAP: u32 = 0x88072010;
@@ -72,7 +73,6 @@ impl AsusDriver {
             cb(buf)
         };
         let unmap_res = self.unmap(driver, req.mapped_base_address, req.section_handle);
-        // wtf i just discovered this method lol
         result.and(unmap_res)
     }
 
@@ -94,8 +94,8 @@ impl AsusDriver {
         new_driver(SYM_NAME, svc_name, path)
     }
 
-    pub fn create_vuln_mapper(drv_path: String, driver: &WinDriver) -> Result<VulnDriverMap<'_, Self>, MapErr<io::Error>> {
-        VulnDriverMap::new(Self, drv_path, driver.device_ctrl(), ExecuteMode::default(), false)
+    pub fn create_vuln_mapper<'a>(drv_path: String, driver: &'a WinDriver, execute_mode: ExecuteMode<'a, Self>) -> Result<VulnDriverMap<'a, Self>, MapErr<io::Error>> {
+        VulnDriverMap::new(Self, drv_path, driver.device_ctrl(), execute_mode)
     }
 }
 
