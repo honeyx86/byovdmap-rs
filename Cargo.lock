@@ -309,6 +309,8 @@ dependencies = [
 [[package]]
 name = "winproc-rs"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca14223f5232451b70507a04cab962078865de1d774485eb659a3c2384d34089"
 dependencies = [
  "bitflags",
  "num_enum",

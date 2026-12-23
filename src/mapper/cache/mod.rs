@@ -59,7 +59,6 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         Ok(None)
     }
 
-
     pub fn read_and_resolve_rel_addr(&mut self, addr: VirtAddr, nb_byte: usize, insn_count: Option<usize>) -> Result<Option<u64>, MapErr<T::E>> {
         let mut buf = vec![0u8; nb_byte];
         self.vuln_read_memory(addr, &mut buf)?;
@@ -99,7 +98,6 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         None
     }
 
-
     pub fn find_pattern_in_section(&self, module: &str, path: &str, sec_name: &str, pattern: &[Option<u8>]) -> Result<Option<u64>, MapErr<T::E>> {
         let module = get_module_from_modules(module, &self.loaded).map_err(MapErr::ModuleNotFound)?;
         let kernel_base = module.img_base;
@@ -114,7 +112,6 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
 
         for section in &pe.sections {
             let current_sec_name = section.name().unwrap_or("");
-
             if current_sec_name == sec_name {
                 let sec_bytes = section.data(&file).unwrap().unwrap();
                 if sec_bytes.len() < pattern_len {

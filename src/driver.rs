@@ -11,8 +11,6 @@ pub struct WinDriver {
     device: DeviceDriver,
 }
 
-
-
 impl WinDriver {
     pub fn new(service_name: &str, binary_path: &str, win_delete_in_drop: Option<bool>, sym_name: &str, sym_access: u32) -> Result<Self, Error> {
         let service = match win_delete_in_drop {

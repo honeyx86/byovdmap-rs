@@ -67,7 +67,6 @@ impl ApiTable {
         (self.close_service_handle)(hscobject)
     }
 
-
     pub fn create_service_w(&self, hscmanager: SC_HANDLE, lpservicename: PCWSTR, lpdisplayname: PCWSTR, dwdesiredaccess: u32,
         dwservicetype: u32,
         dwstarttype: u32,
