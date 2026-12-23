@@ -64,6 +64,7 @@ pub struct VulnDriverMap<'a, T: DriverMap> {
     lib_hook: Library,
     cr3: Option<PhysAddr>,
     execute_mode: ExecuteMode<'a, T>,
+    free_on_drop: bool,
 }
 
 fn nt_path_to_win32(path: &str) -> String {
@@ -155,7 +156,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     //     })
     // }
 
-    pub fn new(mapper: T, driver_path: String, driver: &'a DeviceDriver, execute_mode: ExecuteMode<'a, T>) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
+    pub fn new(mapper: T, driver_path: String, driver: &'a DeviceDriver, execute_mode: ExecuteMode<'a, T>, free_on_drop: bool) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
         let lib_hook = unsafe {Library::new(DLL_HOOK).map_err(MapErr::ModuleLoadError)?};
         let mut this = Self {
             driver, mapper, driver_path,
@@ -169,6 +170,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             ex_acquire_resource_exclusive_lite: VirtAddr::zero(),
             ex_release_resource_lite: VirtAddr::zero(),
             execute_mode,
+            free_on_drop,
         };
         match this.mapper.type_of_rw() {
             TypeOfRw::Virtual => {},
@@ -189,6 +191,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         option.execute_tls_callback = false;
         option.erase_pe_header = false;
         option.load_module = None;
+        option.free_on_drop = self.free_on_drop;
         let ldr = Ldr::new_from_static_bytes(self, bytes, None, None, &option)?;
         Ok(LdrDriver { ldr })
     }
