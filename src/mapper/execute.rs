@@ -48,11 +48,10 @@ impl<'a, 'b, T: DriverMap> Drop for RsrcAcquired<'a, 'b, T> {
 }
 
 impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
-
     pub fn change_hook_on(&mut self, target: VirtAddr) -> Result<(), MapErr<T::E>> {
         let victim_func;
         let original_bytes;
-        if let ExecuteMode::Default(func) = &mut self.execute_mode {
+        if let ExecuteMode::Default(func) = &mut self.option.execute_mode {
             if let Some(hook) = func.take() {
                 if hook.target_func == target {
                     *func = Some(hook);
@@ -91,12 +90,12 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             new_bytes[6..14].copy_from_slice(&target_bytes);
             self.vuln_write_memory(victim_func, &new_bytes)?;
         }
-        self.execute_mode = ExecuteMode::Default(Some(FuncHook { victim_func, original_bytes, target_func: target }));
+        self.option.execute_mode = ExecuteMode::Default(Some(FuncHook { victim_func, original_bytes, target_func: target }));
         Ok(())
     }
 
     pub fn raw_acquire_ressource_exclusive_lite(&mut self, rsrc: PERESOURCE, b: BOOLEAN) -> Result<(), MapErr<T::E>> {
-        let result = match self.execute_mode {
+        let result = match self.option.execute_mode {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(self.ex_acquire_resource_exclusive_lite)?;
                 unsafe {
@@ -113,7 +112,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     }
 
     pub fn raw_ex_release_ressource_lite(&mut self, rsrc: PERESOURCE) -> Result<(), MapErr<T::E>> {
-        match self.execute_mode {
+        match self.option.execute_mode {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(self.ex_release_resource_lite)?;
                 unsafe {
@@ -127,7 +126,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     }
 
     pub fn raw_allocate_pool(&mut self, pool_type: POOL_TYPE, num_bytes: usize) -> Result<u64, MapErr<T::E>> {
-        let base = match self.execute_mode {
+        let base = match self.option.execute_mode {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(self.ex_alloc_pool)?;
                 unsafe {
@@ -144,7 +143,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     }
 
     pub fn free_pool(&mut self, base: u64) -> Result<(), MapErr<T::E>> {
-        match self.execute_mode {
+        match self.option.execute_mode {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(self.free_pool)?;
                 unsafe {
@@ -158,7 +157,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     }
 
     pub fn call_custom_handler(&mut self, target_jmp: VirtAddr, rcx: u64, rdx: u64, r8: u64) -> Result<i32, MapErr<T::E>> {
-        match self.execute_mode {
+        match self.option.execute_mode {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(target_jmp)?;
                 unsafe {
@@ -171,7 +170,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     }
 
     pub fn call_rtl_lookup_elm<V>(&mut self, table: PRTL_AVL_TABLE, buf: &mut V) -> Result<*const V, MapErr<T::E>> {
-        match self.execute_mode {
+        match self.option.execute_mode {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(self.rtl_lookup_elm_table_avl)?;
                 unsafe {
@@ -184,9 +183,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         }
     }
 
-
     pub fn call_rtl_delete_elm(&mut self, table: PRTL_AVL_TABLE, entry: PVOID) -> Result<bool, MapErr<T::E>> {
-        match self.execute_mode {
+        match self.option.execute_mode {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(self.rtl_delete_elm_avl)?;
                 unsafe {

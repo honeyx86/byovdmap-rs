@@ -5,9 +5,8 @@ use x86_64::PhysAddr;
 use crate::driver::{DeviceDriver, WinDriver};
 use crate::DriverMap;
 use crate::idrv::new_driver;
-use crate::mapper::{TypeOfRw, VulnDriverMap};
+use crate::mapper::{DrvOption, TypeOfRw, VulnDriverMap};
 use crate::mapper::err::MapErr;
-use crate::mapper::execute::ExecuteMode;
 
 const IOCTL_MAP: u32 = 0x8807200C;
 const IOCTL_UNMAP: u32 = 0x88072010;
@@ -94,8 +93,8 @@ impl AsusDriver {
         new_driver(SYM_NAME, svc_name, path)
     }
 
-    pub fn create_vuln_mapper<'a>(drv_path: String, driver: &'a WinDriver, execute_mode: ExecuteMode<'a, Self>, free_on_drop: bool) -> Result<VulnDriverMap<'a, Self>, MapErr<io::Error>> {
-        VulnDriverMap::new(Self, drv_path, driver.device_ctrl(), execute_mode, free_on_drop)
+    pub fn create_vuln_mapper<'a>(drv_path: String, driver: &'a WinDriver, option: DrvOption<'a, Self>) -> Result<VulnDriverMap<'a, Self>, MapErr<io::Error>> {
+        VulnDriverMap::new(Self, drv_path, driver.device_ctrl(), option)
     }
 }
 

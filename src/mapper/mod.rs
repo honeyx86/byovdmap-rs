@@ -32,22 +32,34 @@ pub enum TypeOfRw {
     Virtual,
 }
 
-#[derive(Clone, Copy, PartialOrd, PartialEq, Eq, Ord, Debug)]
-pub enum HookMode {
-    OnExAllocPool,
-    OnCustomHandler,
-    OnFreePool,
-    RtlLookupElementGenericTableAvl,
-    RtlDeleteElementGenericTableAvl,
-    ExAcquireResourceExclusiveLite,
-    ExReleaseResourceLite,
-}
 
 #[derive(Clone)]
 pub struct FuncHook {
     pub victim_func: VirtAddr,
     pub original_bytes: Vec<u8>,
     pub target_func: VirtAddr,
+}
+
+
+pub enum AllocType {
+    Pool {tag: [char;4]},
+    Contiguous, // in the future
+}
+
+pub struct DrvOption<'a, T: DriverMap> {
+    pub execute_mode: ExecuteMode<'a, T>,
+    pub alloc_type: AllocType,
+    pub free_on_drop: bool,
+}
+
+impl<'a, T: DriverMap> Default for DrvOption<'a, T> {
+    fn default() -> Self {
+        Self {
+            execute_mode: ExecuteMode::default(),
+            alloc_type: AllocType::Pool {tag: ['n', 'o', 'n', 'e']},
+            free_on_drop: true,
+        }
+    }
 }
 
 pub struct VulnDriverMap<'a, T: DriverMap> {
@@ -63,8 +75,7 @@ pub struct VulnDriverMap<'a, T: DriverMap> {
     ex_release_resource_lite: VirtAddr,
     lib_hook: Library,
     cr3: Option<PhysAddr>,
-    execute_mode: ExecuteMode<'a, T>,
-    free_on_drop: bool,
+    option: DrvOption<'a, T>,
 }
 
 fn nt_path_to_win32(path: &str) -> String {
@@ -156,7 +167,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     //     })
     // }
 
-    pub fn new(mapper: T, driver_path: String, driver: &'a DeviceDriver, execute_mode: ExecuteMode<'a, T>, free_on_drop: bool) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
+    pub fn new(mapper: T, driver_path: String, driver: &'a DeviceDriver, option: DrvOption<'a, T>) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
         let lib_hook = unsafe {Library::new(DLL_HOOK).map_err(MapErr::ModuleLoadError)?};
         let mut this = Self {
             driver, mapper, driver_path,
@@ -169,8 +180,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             rtl_delete_elm_avl: VirtAddr::zero(),
             ex_acquire_resource_exclusive_lite: VirtAddr::zero(),
             ex_release_resource_lite: VirtAddr::zero(),
-            execute_mode,
-            free_on_drop,
+            option,
         };
         match this.mapper.type_of_rw() {
             TypeOfRw::Virtual => {},
@@ -191,7 +201,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         option.execute_tls_callback = false;
         option.erase_pe_header = false;
         option.load_module = None;
-        option.free_on_drop = self.free_on_drop;
+        option.free_on_drop = self.option.free_on_drop;
         let ldr = Ldr::new_from_static_bytes(self, bytes, None, None, &option)?;
         Ok(LdrDriver { ldr })
     }
@@ -201,7 +211,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
 impl<'a, T: DriverMap> Drop for VulnDriverMap<'a, T> {
     fn drop(&mut self) {
         let mut hook = None;
-        if let ExecuteMode::Default(hf) = &mut self.execute_mode {
+        if let ExecuteMode::Default(hf) = &mut self.option.execute_mode {
             hook = hf.take();
         }
         if let Some(hook) = hook.take() {
@@ -224,8 +234,12 @@ impl<'a, T: DriverMap> LoaderBackend for VulnDriverMap<'a, T> {
         self.vuln_write_memory(VirtAddr::new(addr), buf)
     }
 
-    fn alloc(&mut self, size: usize, _protect: MemoryProtect) -> Result<u64, Self::E> {
-        let result = self.raw_allocate_pool(POOL_TYPE::NonPagedPoolExecute, size)?;
+    fn alloc(&mut self, size: usize, protect: MemoryProtect) -> Result<u64, Self::E> {
+        let pool = match protect {
+            MemoryProtect::Execute | MemoryProtect::ReadExecute | MemoryProtect::ExecuteReadWrite => POOL_TYPE::NonPagedPoolExecute,
+            _ => POOL_TYPE::NonPagedPool,
+        };
+        let result = self.raw_allocate_pool(pool, size)?;
         Ok(result)
     }
 
@@ -262,4 +276,5 @@ impl<'a, T: DriverMap> LoaderBackend for VulnDriverMap<'a, T> {
         let r8 = arg.get(&MfsRegister::R8).cloned().unwrap_or_default();
         self.call_custom_handler(VirtAddr::new(addr), rcx, rdx, r8)
     }
+
 }
