@@ -84,6 +84,13 @@ pub fn asus_drivers() {
 }
 ```
 
+## Requirements
+
+- **HVCI (Memory Integrity)** must be disabled when using the library's default execution mode.
+- **Microsoft Vulnerable Driver Blocklist** must be disabled when using one of the built-in Intel or ASUS driver implementations.
+
+These requirements do not necessarily apply to custom implementations, depending on their configuration.
+
 ## Notes
 
 The project is still under development. Currently, Intel and ASUS are the only available implementations.
