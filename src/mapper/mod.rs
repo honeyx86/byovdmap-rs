@@ -42,7 +42,7 @@ pub struct FuncHook {
 
 
 pub enum AllocType {
-    Pool {tag: [char;4]},
+    Pool,
     Contiguous, // in the future
 }
 
@@ -50,14 +50,22 @@ pub struct DrvOption<'a, T: DriverMap> {
     pub execute_mode: ExecuteMode<'a, T>,
     pub alloc_type: AllocType,
     pub free_on_drop: bool,
+    pub clear_kbucket: bool,
+    pub clear_mmunloaded_driver: bool,
+    pub clear_wdfilter: bool,
+    pub clear_piddb: bool,
 }
 
 impl<'a, T: DriverMap> Default for DrvOption<'a, T> {
     fn default() -> Self {
         Self {
             execute_mode: ExecuteMode::default(),
-            alloc_type: AllocType::Pool {tag: ['n', 'o', 'n', 'e']},
+            alloc_type: AllocType::Pool,
             free_on_drop: true,
+            clear_kbucket: true,
+            clear_mmunloaded_driver: true,
+            clear_piddb: true,
+            clear_wdfilter: true,
         }
     }
 }
@@ -153,10 +161,18 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         self.rtl_delete_elm_avl = self.get_func_addr(MODULE_NAME, MODULE_PATH, "RtlDeleteElementGenericTableAvl")?;
         self.ex_acquire_resource_exclusive_lite = self.get_func_addr(MODULE_NAME, MODULE_PATH, "ExAcquireResourceExclusiveLite")?;
         self.ex_release_resource_lite = self.get_func_addr(MODULE_NAME, MODULE_PATH, "ExReleaseResourceLite")?;
-        self.clear_piddb_cache()?;
-        self.clear_wdfilter_driver()?;
-        self.clear_kernel_buckets()?;
-        self.clear_mm_unload_driver()?;
+        if self.option.clear_piddb {
+            self.clear_piddb_cache()?;
+        }
+        if self.option.clear_wdfilter {
+            self.clear_wdfilter_driver()?;
+        }
+        if self.option.clear_kbucket {
+            self.clear_kernel_buckets()?;
+        }
+        if self.option.clear_mmunloaded_driver {
+            self.clear_mm_unload_driver()?;
+        }
         Ok(())
     }
 
