@@ -30,7 +30,7 @@ pub mod test {
         const PATH: &str = r"C:\code\test\intel.sys";
         let intl = IntelDriver::new(NAME, PATH).unwrap();
         println!("step1");
-        let map_option = DrvOption::default();
+        let mut map_option = DrvOption::default();
         let intel = IntelDriver::create_vuln_mapper(PATH.into(), &intl, map_option).unwrap_or_else(|e|panic!("failed to create vuln mapper : {e}"));
         println!("step2");
         let mut vuln = intel.map_unsigned_driver(include_bytes!("../example/bin/drvhello.dll").to_vec()).unwrap_or_else(|e|panic!("failed to map vuln driver : {e:?}"));

@@ -1,13 +1,15 @@
-use libloading::Symbol;
+use std::mem;
+use peload_rs::backend::LoaderBackend;
+use peload_rs::memory::MemoryProtect;
 use windows_sys::Win32::Foundation::TRUE;
-use winkernl_rs::sys::{BOOLEAN, PERESOURCE, POOL_TYPE, PRTL_AVL_TABLE, PVOID};
+use winkernl_rs::sys::{BOOLEAN, MM_ANY_NODE_OK, NODE_REQUIREMENT, PERESOURCE, PHYSICAL_ADDRESS, POOL_TYPE, PRTL_AVL_TABLE, PVOID, SIZE_T};
 use x86_64::VirtAddr;
 use crate::DriverMap;
 use crate::mapper::{FuncHook, VulnDriverMap};
 use crate::mapper::err::MapErr;
 
 
-const FUNC_HOOK_NAME: &str = "NtAddAtom";
+pub const FUNC_HOOK_NAME: &str = "NtAddAtom";
 const MODULE_HOOK: &str = "ntoskrnl.exe";
 const MODULE_HOOK_PATH: &str = r"C:\Windows\System32\ntoskrnl.exe";
 pub const DLL_HOOK: &str = "ntdll.dll";
@@ -43,6 +45,28 @@ impl<'a, 'b, T: DriverMap> Drop for RsrcAcquired<'a, 'b, T> {
         match self.mapper.raw_ex_release_ressource_lite(self.rsrc) {
             Ok(_) => (),
             Err(_) => panic!("Failed to release ressource")
+        }
+    }
+}
+
+pub struct AllocGuard<'a, 'b, T: DriverMap> {
+    base: VirtAddr,
+    vuln_driver: &'a mut VulnDriverMap<'b, T>,
+}
+
+impl <'a, 'b, T: DriverMap> AllocGuard<'a, 'b, T> {
+    pub fn new(vuln: &'a mut VulnDriverMap<'b, T>, protect: MemoryProtect, num_bytes: usize) -> Result<AllocGuard<'a, 'b, T>, MapErr<T::E>>  {
+        let base = VirtAddr::new(vuln.alloc(num_bytes, protect)?);
+        Ok(AllocGuard { base, vuln_driver: vuln })
+    }
+}
+
+
+impl <'a, 'b, T: DriverMap> Drop for AllocGuard<'a, 'b, T> {
+    fn drop(&mut self) {
+        match self.vuln_driver.free(self.base.as_u64(), 0) {
+            Ok(_) => (),
+            Err(_) => panic!("Failed to free allocation ({:#x})", self.base.as_u64())
         }
     }
 }
@@ -99,7 +123,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(self.ex_acquire_resource_exclusive_lite)?;
                 unsafe {
-                    let ntopen: Symbol<extern "system" fn(PERESOURCE, BOOLEAN) -> BOOLEAN> = self.lib_hook.get(FUNC_HOOK_NAME).map_err(|_|MapErr::SymbolNotFound(FUNC_HOOK_NAME.into()))?;
+                    let ntopen: extern "system" fn(PERESOURCE, BOOLEAN) -> BOOLEAN = mem::transmute(self.func_hooked);
                     ntopen(rsrc, b)
                 }
             }
@@ -116,7 +140,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(self.ex_release_resource_lite)?;
                 unsafe {
-                    let ntopen: Symbol<extern "system" fn(PERESOURCE)> = self.lib_hook.get(FUNC_HOOK_NAME).map_err(|_|MapErr::SymbolNotFound(FUNC_HOOK_NAME.into()))?;
+                    let ntopen: extern "system" fn(PERESOURCE) = mem::transmute(self.func_hooked);
                     ntopen(rsrc);
                 }
             }
@@ -125,35 +149,55 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         Ok(())
     }
 
-    pub fn raw_allocate_pool(&mut self, pool_type: POOL_TYPE, num_bytes: usize) -> Result<u64, MapErr<T::E>> {
+    pub(crate) unsafe fn raw_allocate_pool(&mut self, pool_type: POOL_TYPE, num_bytes: usize) -> Result<u64, MapErr<T::E>> {
         let base = match self.option.execute_mode {
             ExecuteMode::Default(_) => {
-                self.change_hook_on(self.ex_alloc_pool)?;
+                self.change_hook_on(self.alloc_func)?;
                 unsafe {
-                    let ntopen: Symbol<extern "system" fn(POOL_TYPE, usize) -> u64> = self.lib_hook.get(FUNC_HOOK_NAME).map_err(|_|MapErr::SymbolNotFound(FUNC_HOOK_NAME.into()))?;
+                    let ntopen: extern "system" fn(POOL_TYPE, usize) -> u64 = mem::transmute(self.func_hooked);
                     ntopen(pool_type, num_bytes)
                 }
             }
-            ExecuteMode::Custom(func) => func(&mut self.mapper, self.ex_alloc_pool, pool_type as u64, num_bytes as u64, 0).map_err(MapErr::Execute)?,
+            ExecuteMode::Custom(func) => func(&mut self.mapper, self.alloc_func, pool_type as u64, num_bytes as u64, 0).map_err(MapErr::Execute)?,
         };
         if base == 0 {
             return Err(MapErr::AllocationFailed);
         }
         Ok(base)
     }
-
-    pub fn free_pool(&mut self, base: u64) -> Result<(), MapErr<T::E>> {
+    
+    pub fn call_free_pool(&mut self, base: u64) -> Result<(), MapErr<T::E>> {
         match self.option.execute_mode {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(self.free_pool)?;
                 unsafe {
-                    let ntopen: Symbol<extern "system" fn(u64)> = self.lib_hook.get(FUNC_HOOK_NAME).map_err(|_|MapErr::SymbolNotFound(FUNC_HOOK_NAME.into()))?;
+                    let ntopen: extern "system" fn(u64) = mem::transmute(self.func_hooked);
                     ntopen(base);
                 }
+                Ok(())
             }
-            ExecuteMode::Custom(func) => func(&mut self.mapper, self.free_pool, base, 0, 0).map(|_|()).map_err(MapErr::Execute)?,
+            ExecuteMode::Custom(func) => func(&mut self.mapper, self.free_pool, base, 0, 0).map(|_|()).map_err(MapErr::Execute),
         }
-        Ok(())
+    }
+
+
+    pub fn raw_allocate_contiguous_memory(&mut self, num_bytes: usize, protect: u32) -> Result<u64, MapErr<T::E>> {
+        let shellcode = [0x48, 0x83, 0xEC, 0x38, 0x49, 0x89, 0xCA, 0x41, 0x89, 0xD3, 0x4C, 0x89, 0xC0, 0x4C, 0x89, 0xD1, 0x31, 0xD2, 0x49, 0xB8, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0x45, 0x31, 0xC9, 0x44, 0x89, 0x5C, 0x24, 0x24, 0x41, 0xB9, 0x00, 0x00, 0x00, 0x80, 0x44, 0x89, 0x4C, 0x24, 0x2C, 0xFF, 0xD0, 0x48, 0x83, 0xC4, 0x38, 0xC3];
+        let pool =
+    }
+
+    pub(crate) unsafe fn raw_free_memory(&mut self, addr: u64) -> Result<(), MapErr<T::E>> {
+        match self.option.execute_mode {
+            ExecuteMode::Default(_) => {
+                self.change_hook_on(self.free_func)?;
+                unsafe {
+                    let free_fn: extern "system" fn(u64) = mem::transmute(self.func_hooked);
+                    free_fn(addr);
+                }
+                Ok(())
+            }
+            ExecuteMode::Custom(freer) => freer(&mut self.mapper, self.free_func, addr, 0, 0).map(|_|()).map_err(MapErr::Execute)
+        }
     }
 
     pub fn call_custom_handler(&mut self, target_jmp: VirtAddr, rcx: u64, rdx: u64, r8: u64) -> Result<i32, MapErr<T::E>> {
@@ -161,7 +205,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(target_jmp)?;
                 unsafe {
-                    let ntopen: Symbol<extern "system" fn(u64, u64, u64) -> i32> = self.lib_hook.get(FUNC_HOOK_NAME).map_err(|_|MapErr::SymbolNotFound(FUNC_HOOK_NAME.into()))?;
+                    let ntopen: extern "system" fn(u64, u64, u64) -> i32 = mem::transmute(self.func_hooked);
                     Ok(ntopen(rcx, rdx, r8))
                 }
             }
@@ -174,7 +218,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(self.rtl_lookup_elm_table_avl)?;
                 unsafe {
-                    let ntopen: Symbol<extern "system" fn(PRTL_AVL_TABLE, PVOID) -> PVOID> = self.lib_hook.get(FUNC_HOOK_NAME).map_err(|_| MapErr::SymbolNotFound(FUNC_HOOK_NAME.into()))?;
+                    let ntopen: extern "system" fn(PRTL_AVL_TABLE, PVOID) -> PVOID = mem::transmute(self.func_hooked);
                     let result = ntopen(table, buf as *mut V as _);
                     Ok(result as *const V)
                 }
@@ -188,7 +232,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             ExecuteMode::Default(_) => {
                 self.change_hook_on(self.rtl_delete_elm_avl)?;
                 unsafe {
-                    let ntopen: Symbol<extern "system" fn(PRTL_AVL_TABLE, PVOID) -> BOOLEAN> = self.lib_hook.get(FUNC_HOOK_NAME).map_err(|_| MapErr::SymbolNotFound(FUNC_HOOK_NAME.into()))?;
+                    let ntopen: extern "system" fn(PRTL_AVL_TABLE, PVOID) -> BOOLEAN = mem::transmute(self.func_hooked);
                     let result = ntopen(table, entry);
                     Ok(result != 0)
                 }

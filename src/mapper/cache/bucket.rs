@@ -68,7 +68,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
                     log::info!("found driver kernel bucket at {:#x}", entry);
                     let next = lock.mapper.read_memory_t::<u64>(entry)?;
                     lock.mapper.write_memory_t(prev, next)?;
-                    lock.mapper.free_pool(entry)?;
+                    lock.mapper.call_free_pool(entry)?;
                     return Ok(())
                 }
             }

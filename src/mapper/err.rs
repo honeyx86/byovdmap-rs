@@ -43,8 +43,8 @@ pub enum MapErr<E> {
     KBucketListNotFound,
     NtQueryFailed(i32),
     ObjectHandleNotFound,
-    BigPoolTableNotFound,
-    BigPoolTableSizeNotFound,
+    CustomAllocFailed(E),
+    CustomFreeFailed(E),
 }
 
 impl<E: Display> Display for MapErr<E> {
@@ -89,8 +89,8 @@ impl<E: Display> Display for MapErr<E> {
             Self::NtQueryFailed(status) => write!(f, "NtQuerySystemInformation failed: {:#x}", status),
             Self::ObjectHandleNotFound => write!(f, "Object handle not found"),
             Self::Execute(e) => write!(f, "Failed to execute ({e})"),
-            Self::BigPoolTableNotFound => write!(f, "Big pool table not found"),
-            Self::BigPoolTableSizeNotFound => write!(f, "Big pool table size not found"),
+            Self::CustomAllocFailed(e) => write!(f, "Failed to allocate memory: {e}"),
+            Self::CustomFreeFailed(e) => write!(f, "Failed to free memory: {e}"),
         }
     }
 }
