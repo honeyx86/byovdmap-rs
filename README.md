@@ -30,8 +30,6 @@ A brief explanation of each method:
 
 If your driver uses virtual memory primitives, its implementation must also support writing to read-only memory pages.
 
-Simply being able to write to regular memory regions is not sufficient.
-
 ## Supported drivers
 
 Currently, only two drivers are implemented:
@@ -86,7 +84,7 @@ pub fn asus_drivers() {
 
 ## Requirements
 
-- **HVCI (Memory Integrity)** must be disabled when using the library's default execution mode.
+- **HVCI (Memory Integrity)** must be disabled to use the library, unless you implement your own HVCI-compatible execution and allocation methods.
 - **Microsoft Vulnerable Driver Blocklist** must be disabled when using one of the built-in Intel or ASUS driver implementations.
 
 These requirements do not necessarily apply to custom implementations, depending on their configuration.
