@@ -96,7 +96,7 @@ pub struct VulnDriverMap<'a, T: DriverMap> {
     ex_acquire_resource_exclusive_lite: VirtAddr,
     ex_release_resource_lite: VirtAddr,
     func_hooked: *mut u8,
-    _lib_hook: Library,
+    lib_hook: Library,
     cr3: Option<PhysAddr>,
     option: DrvOption<'a, T>,
 }
@@ -204,7 +204,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             cr3: None,
             loaded,
             func_hooked,
-            _lib_hook: lib_hook,
+            lib_hook: lib_hook,
             alloc_pool,
             alloc_contiguous_node,
             free_func,
