@@ -87,7 +87,8 @@ pub struct VulnDriverMap<'a, T: DriverMap> {
     driver: &'a DeviceDriver,
     mapper: T,
     loaded: Vec<SystemModule>,
-    alloc_func: VirtAddr,
+    alloc_pool: VirtAddr,
+    alloc_contiguous_node: VirtAddr,
     free_func: VirtAddr,
     free_pool: VirtAddr,
     rtl_lookup_elm_table_avl: VirtAddr,
@@ -169,7 +170,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         let pe = PE::parse(&file).map_err(MapErr::ParsePeError)?;
         Self::get_func_addr_from_pe(&module, &pe, func_name)
     }
-    
+
 
     pub fn new(mapper: T, driver_path: String, driver: &'a DeviceDriver, option: DrvOption<'a, T>) -> Result<Self, MapErr<T::E>> where <T as DriverMap>::E: std::fmt::Debug {
         let lib_hook = unsafe {Library::new(DLL_HOOK).map_err(MapErr::ModuleLoadError)?};
@@ -182,18 +183,17 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         
         let nt_bytes = std::fs::read(MODULE_PATH).map_err(MapErr::ReadFileError)?;
         let nt_pe = PE::parse(&nt_bytes).map_err(MapErr::ParsePeError)?;
-        
-        let mut alloc_func = VirtAddr::zero();
+
         let mut free_func = VirtAddr::zero();
         if let AllocMode::Default(allc_type) = option.alloc_mode {
-            let (alloc, free) = match allc_type {
-                AllocType::Pool => ("ExAllocatePool", "ExFreePool"),
-                AllocType::Contiguous => ("MmAllocateContiguousNodeMemory", "MmFreeContiguousMemory")
+            let free = match allc_type {
+                AllocType::Pool => "ExFreePool",
+                AllocType::Contiguous => "MmFreeContiguousMemory"
             };
-            alloc_func = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, alloc)?;
             free_func = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, free)?;
         }
-
+        let alloc_pool = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "ExAllocatePool")?;
+        let alloc_contiguous_node = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "MmAllocateContiguousNodeMemory")?;
         let rtl_lookup_elm_table_avl = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "RtlLookupElementGenericTableAvl")?;
         let rtl_delete_elm_avl = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "RtlDeleteElementGenericTableAvl")?;
         let ex_acquire_resource_exclusive_lite = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "ExAcquireResourceExclusiveLite")?;
@@ -205,7 +205,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             loaded,
             func_hooked,
             _lib_hook: lib_hook,
-            alloc_func,
+            alloc_pool,
+            alloc_contiguous_node,
             free_func,
             rtl_lookup_elm_table_avl,
             rtl_delete_elm_avl,
@@ -287,14 +288,12 @@ impl<'a, T: DriverMap> LoaderBackend for VulnDriverMap<'a, T> {
     }
 
     fn alloc(&mut self, size: usize, protect: MemoryProtect) -> Result<u64, Self::E> {
-        unsafe {
-            match self.option.alloc_mode {
-                AllocMode::Default(allc_type) => match allc_type {
-                    AllocType::Pool => self.raw_allocate_pool(POOL_TYPE::NonPagedPoolExecute, size),
-                    AllocType::Contiguous => self.raw_allocate_contiguous_memory(size, protect_to_cprotect(protect)),
-                }
-                AllocMode::Custom(ref custom) => (custom.alloc)(&mut self.mapper, protect).map_err(MapErr::CustomAllocFailed)
+        match self.option.alloc_mode {
+            AllocMode::Default(allc_type) => match allc_type {
+                AllocType::Pool => self.alloc_pool(POOL_TYPE::NonPagedPoolExecute, size),
+                AllocType::Contiguous => self.alloc_contiguous_memory(size, protect_to_cprotect(protect)),
             }
+            AllocMode::Custom(ref custom) => (custom.alloc)(&mut self.mapper, protect).map_err(MapErr::CustomAllocFailed)
         }
     }
 
@@ -334,7 +333,7 @@ impl<'a, T: DriverMap> LoaderBackend for VulnDriverMap<'a, T> {
         let rcx = arg.get(&MfsRegister::Rcx).cloned().unwrap_or_default();
         let rdx = arg.get(&MfsRegister::Rdx).cloned().unwrap_or_default();
         let r8 = arg.get(&MfsRegister::R8).cloned().unwrap_or_default();
-        self.call_custom_handler(VirtAddr::new(addr), rcx, rdx, r8)
+        let r9 = arg.get(&MfsRegister::R9).cloned().unwrap_or_default();
+        self.call_function(VirtAddr::new(addr), rcx, rdx, r8, r9).map(|r|r as i32)
     }
-
 }

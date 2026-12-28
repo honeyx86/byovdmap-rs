@@ -104,7 +104,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
                     if magic != 0xDA18 {
                         return Err(MapErr::InvalidMagicDriverData)
                     }
-                    self.call_custom_handler(VirtAddr::new(free_drv_info_ex), driver_info, 0, 0)?;
+                    self.call_function(VirtAddr::new(free_drv_info_ex), driver_info, 0, 0, 0)?;
                 }
             }
             entry = self.read_memory_t(entry + offset_of!(LIST_ENTRY, Flink) as u64)?;
