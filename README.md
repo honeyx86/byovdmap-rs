@@ -35,6 +35,7 @@ Options:
   -f, --free-on-drop               Free allocated memory automatically when dropped
   -h, --help                       Print help
 ```
+
 ## How it works
 
 To use the library with your own driver, you simply need to implement the `DriverMap` trait for your structure:
