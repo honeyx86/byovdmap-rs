@@ -245,7 +245,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         option.erase_pe_header = false;
         option.load_module = None;
         option.free_on_drop = self.option.free_on_drop;
-        let ldr = Ldr::new_from_static_bytes(self, bytes, None, None, &option)?;
+        let ldr = Ldr::new_from_pe_bytes(self, bytes, None, None, &option)?;
         Ok(LdrDriver { ldr })
     }
 }

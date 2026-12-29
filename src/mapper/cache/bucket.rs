@@ -65,7 +65,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
                 let cname: String = String::from_utf16_lossy(name_buf.iter().take_while(|&&c| c != 0).copied().collect::<Vec<u16>>().as_slice());
                 if cname.contains(&drv_name) {
                     #[cfg(feature = "logs")]
-                    log::info!("found driver kernel bucket at {:#x}", entry);
+                    log::debug!("found driver kernel bucket at {:#x}", entry);
                     let next = lock.mapper.read_memory_t::<u64>(entry)?;
                     lock.mapper.write_memory_t(prev, next)?;
                     lock.mapper.free_pool(entry)?;
