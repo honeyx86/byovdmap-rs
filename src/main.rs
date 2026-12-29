@@ -76,20 +76,17 @@ mod loader {
     pub struct Args {
         #[arg(short, long, visible_alias = "driver", default_value = "intel")]
         vuln_driver: VulDriver,
-
-        #[arg(short, long)]
-        alloc: Option<AllocMd>,
-
+        #[arg(short, long, default_value = "contiguous")]
+        alloc: AllocMd,
         #[arg(short, long)]
         free_on_drop: bool,
-
         file: String,
     }
 
     fn create_map_options<T: DriverMap>(args: &Args) -> DrvOption<'_, T> {
         let mut options = DrvOption::default();
         options.free_on_drop = args.free_on_drop;
-        options.alloc_mode = AllocMode::Default(match args.alloc.unwrap_or(AllocMd::Contiguous) {
+        options.alloc_mode = AllocMode::Default(match args.alloc {
             AllocMd::Contiguous => AllocType::Contiguous,
             AllocMd::Pool => AllocType::Pool,
         });
