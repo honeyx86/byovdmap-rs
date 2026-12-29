@@ -27,7 +27,7 @@ The standalone executable accepts an input file and several optional arguments t
 Usage: byovdmap.exe [OPTIONS] <FILE>
 
 Arguments:
-  <FILE>  Path to the input file
+  <FILE>  Path to the input file (unsigned driver)
 
 Options:
   -v, --vuln-driver <VULN_DRIVER>  Select the vulnerable driver to use (intel or asus) [default: intel] [alias: --driver] [possible values: intel, asus]
