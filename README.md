@@ -94,6 +94,15 @@ Modern EDRs and anti-cheat systems can perform a pagewalk of kernel entries to l
 
 Do not consider this library a way to remain undetected.
 
+## Allocation Mode
+
+You can choose between two allocation modes:
+
+- **Pool**: Uses `ExAllocatePool` / `ExFreePool`.
+- **Contiguous**: Uses `MmAllocateContiguousNodeMemory` / `MmFreeContiguousMemory`.
+
+The default mode is `contiguous`.
+
 ## Example
 
 An example using the ASUS driver:
