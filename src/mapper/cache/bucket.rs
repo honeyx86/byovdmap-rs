@@ -21,7 +21,7 @@ pub struct HashBucketEntry {
 impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     pub fn clear_kernel_buckets(&mut self) -> Result<(), MapErr<T::E>> {
         #[cfg(feature = "logs")]
-        log::info!("Clearing kernel bucket..");
+        log::info!("Clearing kernel buckets...");
         let ci = get_module_from_modules("ci.dll", &self.loaded).map_err(MapErr::ModuleNotFound)?;
         let pattern = [PatternSearch {
             pattern: vec![Some(0x48), Some(0x8B), Some(0x1D), None, None, None, None, Some(0xEB), None, Some(0xF7), Some(0x43), Some(0x40), Some(0x00), Some(0x20), Some(0x00), Some(0x00)],
@@ -69,6 +69,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
                     let next = lock.mapper.read_memory_t::<u64>(entry)?;
                     lock.mapper.write_memory_t(prev, next)?;
                     lock.mapper.free_pool(entry)?;
+                    #[cfg(feature = "logs")]
+                    log::info!("Kernel bucket cleanup completed successfully");
                     return Ok(())
                 }
             }

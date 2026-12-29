@@ -67,7 +67,6 @@ pub struct DrvOption<'a, T: DriverMap> {
 }
 
 
-
 impl<'a, T: DriverMap> Default for DrvOption<'a, T> {
     fn default() -> Self {
         Self {

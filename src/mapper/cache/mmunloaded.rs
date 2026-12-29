@@ -54,7 +54,9 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             }
             driver_base_name.Length = 0;
             self.write_memory_t(driver_section + 0x58, driver_base_name)?;
-        }
+        }        #[cfg(feature = "logs")]
+        log::info!("MmUnloadDriver cleanup completed successfully");
+
         Ok(())
     }
 }

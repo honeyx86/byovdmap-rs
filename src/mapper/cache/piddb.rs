@@ -123,6 +123,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         if delete_count > 0 {
             locked.mapper.write_memory_t::<ULONG>(delete_count_addr, delete_count - 1)?;
         }
+        #[cfg(feature = "logs")]
+        log::info!("Piddb cache cleanup completed successfully");
         Ok(())
     }
 }
