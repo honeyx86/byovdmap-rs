@@ -74,13 +74,17 @@ mod loader {
 
     #[derive(Parser)]
     pub struct Args {
+        /// Path to the input file.
+        file: String,
+        /// Select the vulnerable driver to use (intel or asus).
         #[arg(short, long, visible_alias = "driver", default_value = "intel")]
         vuln_driver: VulDriver,
+        /// Select the memory allocation method.
         #[arg(short, long, default_value = "contiguous")]
         alloc: AllocMd,
+        /// Free allocated memory automatically when dropped.
         #[arg(short, long)]
         free_on_drop: bool,
-        file: String,
     }
 
     fn create_map_options<T: DriverMap>(args: &Args) -> DrvOption<'_, T> {
