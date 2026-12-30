@@ -156,7 +156,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     }
 
     pub fn alloc_contiguous_memory(&mut self, num_bytes: usize) -> Result<u64, MapErr<T::E>> {
-        let res = self.call_function(self.alloc_contiguous_node, num_bytes as u64, u64::MAX, 0, 0)?;
+        let res = self.call_function(self.alloc_contiguous, num_bytes as u64, u64::MAX, 0, 0)?;
         Ok(res)
     }
 
