@@ -6,6 +6,36 @@ The project is heavily inspired by [kdmapper](https://github.com/TheCruZ/kdmappe
 
 The idea is to support different vulnerable drivers without having to reimplement the entire mapping logic for each one.
 
+markdown
+
+## Usage
+
+`byovdmap-rs` can be used either as a Rust library or as a standalone executable.
+
+### Using the library
+
+Add the following dependency to your `Cargo.toml`:
+
+```toml
+byovdmap-rs = { git = "https://github.com/honeyx86/byovdmap-rs.git", tag = "0.2.0" }
+```
+
+### Using the binary
+
+The standalone executable accepts an input file and several optional arguments to configure its behavior.
+```
+Usage: byovdmap.exe [OPTIONS] <FILE>
+
+Arguments:
+  <FILE>  Path to the input file (unsigned driver)
+
+Options:
+  -v, --vuln-driver <VULN_DRIVER>  Select the vulnerable driver to use (intel or asus) [default: intel] [alias: --driver] [possible values: intel, asus]
+  -a, --alloc <ALLOC>              Select the memory allocation method [default: contiguous] [possible values: contiguous, pool]
+  -f, --free-on-drop               Free allocated memory automatically when dropped
+  -h, --help                       Print help
+```
+
 ## How it works
 
 To use the library with your own driver, you simply need to implement the `DriverMap` trait for your structure:
@@ -63,6 +93,15 @@ Keep in mind that cleaning up these structures does not guarantee that the drive
 Modern EDRs and anti-cheat systems can perform a pagewalk of kernel entries to locate RWX pages and thereby detect unsigned drivers.
 
 Do not consider this library a way to remain undetected.
+
+## Allocation Mode
+
+You can choose between two allocation modes:
+
+- **Pool**: Uses `ExAllocatePool` / `ExFreePool`.
+- **Contiguous**: Uses `MmAllocateContiguousNodeMemory` / `MmFreeContiguousMemory`.
+
+The default mode is `contiguous`.
 
 ## Example
 
