@@ -1,9 +1,10 @@
 use std::mem;
+use peload_rs::memory::MemoryProtect;
 use windows_sys::Win32::Foundation::TRUE;
 use winkernl_rs::sys::{BOOLEAN, PERESOURCE, POOL_TYPE, PRTL_AVL_TABLE, PVOID};
 use x86_64::VirtAddr;
 use crate::DriverMap;
-use crate::mapper::{FuncHook, VulnDriverMap};
+use crate::mapper::{AllocMode, AllocType, FuncHook, VulnDriverMap};
 use crate::mapper::err::MapErr;
 
 
@@ -154,13 +155,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
         Ok(())
     }
 
-    pub fn alloc_contiguous_memory(&mut self, num_bytes: usize, protect: u32) -> Result<u64, MapErr<T::E>> {
-        let shellcode = [0x4C, 0x89, 0xC0, 0x49, 0x89, 0xD2, 0x48, 0x83, 0xEC, 0x38, 0x44, 0x89, 0x54, 0x24, 0x20, 0xC7, 0x44, 0x24, 0x28, 0x00, 0x00,
-            0x00, 0x80, 0x31, 0xD2, 0x49, 0xB8, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F, 0x45, 0x31, 0xC9, 0xFF, 0xD0, 0x48, 0x83, 0xC4, 0x38, 0xC3];
-        let pool = PoolGuard::new(self, POOL_TYPE::NonPagedPoolExecute, shellcode.len())?;
-        let base_dist = pool.base;
-        pool.vuln_driver.vuln_write_memory(base_dist, &shellcode)?;
-        let res = pool.vuln_driver.call_function(base_dist, num_bytes as u64, protect as u64, pool.vuln_driver.alloc_contiguous_node.as_u64(), 0)?;
+    pub fn alloc_contiguous_memory(&mut self, num_bytes: usize) -> Result<u64, MapErr<T::E>> {
+        let res = self.call_function(self.alloc_contiguous_node, num_bytes as u64, u64::MAX, 0, 0)?;
         Ok(res)
     }
 
@@ -178,5 +174,31 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
     pub fn call_rtl_delete_elm(&mut self, table: PRTL_AVL_TABLE, entry: PVOID) -> Result<bool, MapErr<T::E>> {
         let res = self.call_function(self.rtl_delete_elm_avl, table as u64, entry as u64, 0, 0)? as BOOLEAN;
         Ok(res != 0)
+    }
+
+    pub fn mem_protect_to_poool_type(protect: MemoryProtect) -> POOL_TYPE {
+        if protect.is_execute() {
+            POOL_TYPE::NonPagedPoolExecute
+        } else {
+            POOL_TYPE::NonPagedPoolNx
+        }
+    }
+    pub fn alloc_memory(&mut self, size: usize, protect: MemoryProtect) -> Result<u64, MapErr<T::E>> {
+        match self.option.alloc_mode {
+            AllocMode::Default(allc_type) => match allc_type {
+                AllocType::Pool => self.alloc_pool(Self::mem_protect_to_poool_type(protect), size),
+                AllocType::Contiguous => self.alloc_contiguous_memory(size),
+            }
+            AllocMode::Custom(ref custom) => (custom.alloc)(&mut self.mapper, protect).map_err(MapErr::CustomAllocFailed)
+        }
+    }
+
+    pub fn free_memory(&mut self, addr: u64) -> Result<(), MapErr<T::E>> {
+        unsafe {
+            match self.option.alloc_mode {
+                AllocMode::Default(_) => self.raw_free_memory(addr),
+                AllocMode::Custom(ref c) => (c.free)(&mut self.mapper, addr).map_err(MapErr::CustomFreeFailed)
+            }
+        }
     }
 }

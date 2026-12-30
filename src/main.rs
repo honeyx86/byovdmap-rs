@@ -108,6 +108,7 @@ mod loader {
     }
 
     pub fn inner_main() {
+        colored::control::set_virtual_terminal(true).ok();
         log::set_logger(&CustomLogger).unwrap();
         log::set_max_level(log::LevelFilter::Trace);
         let args = Args::parse();

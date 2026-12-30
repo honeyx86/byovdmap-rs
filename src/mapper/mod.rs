@@ -19,7 +19,7 @@ use peload_rs::memory::module::ModuleLoaded;
 use peload_rs::option::{GetExportMethod, LdrOption, UseLoadedModule};
 use windows_sys::Win32::Foundation::FreeLibrary;
 use windows_sys::Win32::System::LibraryLoader::{LoadLibraryExA, DONT_RESOLVE_DLL_REFERENCES, GetModuleFileNameA};
-use winkernl_rs::sys::{PAGE_EXECUTE_READWRITE, PAGE_READWRITE, POOL_TYPE};
+use winkernl_rs::sys::{PAGE_EXECUTE_READWRITE, PAGE_READWRITE};
 use x86_64::{PhysAddr, VirtAddr};
 use crate::driver::DeviceDriver;
 use crate::DriverMap;
@@ -192,12 +192,23 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             free_func = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, free)?;
         }
         let alloc_pool = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "ExAllocatePool")?;
-        let alloc_contiguous_node = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "MmAllocateContiguousNodeMemory")?;
+        let alloc_contiguous_node = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "MmAllocateContiguousMemory")?;
         let rtl_lookup_elm_table_avl = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "RtlLookupElementGenericTableAvl")?;
         let rtl_delete_elm_avl = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "RtlDeleteElementGenericTableAvl")?;
         let ex_acquire_resource_exclusive_lite = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "ExAcquireResourceExclusiveLite")?;
         let ex_release_resource_lite = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "ExReleaseResourceLite")?;
         let free_pool = Self::get_func_addr_from_pe(&ntmodule, &nt_pe, "ExFreePool")?;
+        #[cfg(feature = "logs")]
+        {
+            log::debug!("Resolved kernel exports:");
+            log::debug!("ExAllocatePool                  ={:#x}", alloc_pool);
+            log::debug!("MmAllocateContiguousMemory      = {:#x}", alloc_contiguous_node);
+            log::debug!("RtlLookupElementGenericTableAvl = {:#x}", rtl_lookup_elm_table_avl);
+            log::debug!("RtlDeleteElementGenericTableAvl = {:#x}", rtl_delete_elm_avl);
+            log::debug!("ExAcquireResourceExclusiveLite  = {:#x}", ex_acquire_resource_exclusive_lite);
+            log::debug!("ExReleaseResourceLite           = {:#x}", ex_release_resource_lite);
+            log::debug!("ExFreePool                      = {:#x}", free_pool);
+        }
         let mut this = Self {
             driver, mapper, driver_path,
             cr3: None,
@@ -287,23 +298,18 @@ impl<'a, T: DriverMap> LoaderBackend for VulnDriverMap<'a, T> {
     }
 
     fn alloc(&mut self, size: usize, protect: MemoryProtect) -> Result<u64, Self::E> {
-        match self.option.alloc_mode {
-            AllocMode::Default(allc_type) => match allc_type {
-                AllocType::Pool => self.alloc_pool(POOL_TYPE::NonPagedPoolExecute, size),
-                AllocType::Contiguous => self.alloc_contiguous_memory(size, protect_to_cprotect(protect)),
-            }
-            AllocMode::Custom(ref custom) => (custom.alloc)(&mut self.mapper, protect).map_err(MapErr::CustomAllocFailed)
-        }
+        let base = self.alloc_memory(size, protect)?;
+        #[cfg(feature = "logs")]
+        log::debug!("Allocated {:#x} bytes at {:#x} with protection {:?}",size, base, protect);
+        Ok(base)
     }
 
-    fn free(&mut self, addr: u64, _size: usize) -> Result<(), Self::E> {
-        unsafe {
-            match self.option.alloc_mode {
-                AllocMode::Default(_) => self.raw_free_memory(addr),
-                AllocMode::Custom(ref c) => (c.free)(&mut self.mapper, addr).map_err(MapErr::CustomFreeFailed)
-            }
-        }
+    fn free(&mut self, addr: u64, size: usize) -> Result<(), Self::E> {
+        #[cfg(feature = "logs")]
+        log::debug!("Releasing {:#x} bytes at {:#x}", size, addr);
+        self.free_memory(addr)
     }
+
     fn resolve_sys_path(&mut self, dll_name: &str) -> Result<String, Self::E> {
         let dll_name = CString::new(dll_name).unwrap();
         unsafe {
