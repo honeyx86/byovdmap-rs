@@ -12,7 +12,7 @@ pub mod idrv;
 pub trait DriverMap {
     type E;
 
-    fn type_of_rw(&mut self) -> PrimitiveType;
+    fn type_of_primitive(&mut self) -> PrimitiveType;
     fn read_memory(&mut self, driver: &DeviceDriver, address: u64, buf: &mut [u8]) -> Result<(), Self::E>;
     fn write_memory(&mut self, driver: &DeviceDriver, address: u64, buf: &[u8]) -> Result<(), Self::E>;
 }

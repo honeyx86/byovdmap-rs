@@ -116,7 +116,7 @@ impl IntelDriver {
 
 impl DriverMap for IntelDriver {
     type E = io::Error;
-    fn type_of_rw(&mut self) -> PrimitiveType {
+    fn type_of_primitive(&mut self) -> PrimitiveType {
         PrimitiveType::Virtual
     }
     fn read_memory(&mut self, driver: &DeviceDriver, address: u64, buf: &mut [u8]) -> Result<(), Self::E> {

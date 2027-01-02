@@ -225,7 +225,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             free_pool,
             option,
         };
-        match this.mapper.type_of_rw() {
+        match this.mapper.type_of_primitive() {
             PrimitiveType::Virtual => {},
             PrimitiveType::Physical => this.find_system_cr3_low_stub()?,
         }

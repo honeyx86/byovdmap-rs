@@ -96,7 +96,7 @@ impl AsusDriver {
 
 impl DriverMap for AsusDriver {
     type E = io::Error;
-    fn type_of_rw(&mut self) -> PrimitiveType {
+    fn type_of_primitive(&mut self) -> PrimitiveType {
         PrimitiveType::Physical
     }
     fn read_memory(&mut self, driver: &DeviceDriver, address: u64, buf: &mut [u8]) -> Result<(), Self::E> {
