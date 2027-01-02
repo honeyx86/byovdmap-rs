@@ -108,17 +108,17 @@ The default mode is `contiguous`.
 An example using the ASUS driver:
 
 ```rust
-#[test]
-pub fn asus_drivers() {
-    const NAME: &str = "fall26";
-    const PATH: &str = r"C:\code\test\asus.sys";
-    let asus = AsusDriver::new(NAME, PATH).unwrap();
-    let map_option = DrvOption::default();
-    let asus = AsusDriver::create_vuln_mapper(PATH.into(), &asus, map_option).unwrap();
-    let mut vuln = asus.map_unsigned_driver(include_bytes!("../example/bin/drvhello.dll").to_vec()).unwrap();
-    let status = vuln.call_entry_point().unwrap();
-    println!("call entry point: {}", status);
-}
+    #[test]
+    pub fn asus_drivers() {
+        const NAME: &str = "fall26";
+        const PATH: &str = r"C:\code\test\asus.sys";
+        let asus = AsusDriver::new(NAME, PATH).unwrap();
+        let map_option = DrvOption::default();
+        let asus = VulnDriverMap::new(AsusDriver, PATH.into(), asus.device_ctrl(), map_option).unwrap();
+        let mut vuln = asus.map_unsigned_driver(include_bytes!("../example/bin/drvhello.dll").to_vec()).unwrap();
+        let status = vuln.call_entry_point().unwrap();
+        println!("call entry point: {}", status);
+    }
 ```
 
 ## Requirements
