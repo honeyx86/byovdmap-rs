@@ -17,7 +17,7 @@ markdown
 Add the following dependency to your `Cargo.toml`:
 
 ```toml
-byovdmap-rs = { git = "https://github.com/honeyx86/byovdmap-rs.git", tag = "0.2.0" }
+byovdmap-rs = { git = "https://github.com/honeyx86/byovdmap-rs.git", tag = "0.4.1" }
 ```
 
 ### Using the binary
@@ -52,13 +52,13 @@ pub trait DriverMap {
 A brief explanation of each method:
 
 - `E`: your custom error type.
-- `type_of_rw`: specifies which type of memory primitives your driver uses, either virtual or physical.
+- `type_of_primitive`: specifies which type of memory primitives your driver uses, either virtual or physical.
 - `read_memory`: reads memory at the specified address.
 - `write_memory`: writes to memory at the specified address.
 
 **A note about `write_memory`:**
 
-If your driver uses virtual memory primitives, its implementation must also support writing to read-only memory pages.
+If your driver uses virtual memory primitives without impl a custom execute function, its implementation must also support writing to read-only memory pages.
 
 ## Supported drivers
 
