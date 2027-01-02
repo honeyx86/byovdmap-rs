@@ -99,7 +99,7 @@ Do not consider this library a way to remain undetected.
 You can choose between two allocation modes:
 
 - **Pool**: Uses `ExAllocatePool` / `ExFreePool`.
-- **Contiguous**: Uses `MmAllocateContiguousNodeMemory` / `MmFreeContiguousMemory`.
+- **Contiguous**: Uses `MmAllocateContiguousMemory` / `MmFreeContiguousMemory`.
 
 The default mode is `contiguous`.
 
