@@ -28,7 +28,7 @@ use module::get_all_modules;
 use crate::mapper::execute::{ExecuteMode, DLL_HOOK, FUNC_HOOK_NAME};
 use crate::mapper::module::{get_module_from_modules, SystemModule, get_module};
 
-pub enum TypeOfRw {
+pub enum PrimitiveType {
     Physical,
     Virtual,
 }
@@ -226,8 +226,8 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
             option,
         };
         match this.mapper.type_of_rw() {
-            TypeOfRw::Virtual => {},
-            TypeOfRw::Physical => this.find_system_cr3_low_stub()?,
+            PrimitiveType::Virtual => {},
+            PrimitiveType::Physical => this.find_system_cr3_low_stub()?,
         }
         if this.option.clear_piddb {
             this.clear_piddb_cache()?;

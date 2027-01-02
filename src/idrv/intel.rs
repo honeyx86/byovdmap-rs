@@ -3,7 +3,7 @@ use x86_64::{PhysAddr, VirtAddr};
 use crate::driver::{DeviceDriver, WinDriver};
 use crate::DriverMap;
 use super::new_driver;
-use crate::mapper::TypeOfRw;
+use crate::mapper::PrimitiveType;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -116,8 +116,8 @@ impl IntelDriver {
 
 impl DriverMap for IntelDriver {
     type E = io::Error;
-    fn type_of_rw(&mut self) -> TypeOfRw {
-        TypeOfRw::Virtual
+    fn type_of_rw(&mut self) -> PrimitiveType {
+        PrimitiveType::Virtual
     }
     fn read_memory(&mut self, driver: &DeviceDriver, address: u64, buf: &mut [u8]) -> Result<(), Self::E> {
         self.read_virtual_memory(driver, VirtAddr::new(address), buf)

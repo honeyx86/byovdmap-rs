@@ -5,7 +5,7 @@ use x86_64::PhysAddr;
 use crate::driver::{DeviceDriver, WinDriver};
 use crate::DriverMap;
 use crate::idrv::new_driver;
-use crate::mapper::{TypeOfRw};
+use crate::mapper::{PrimitiveType};
 
 const IOCTL_MAP: u32 = 0x8807200C;
 const IOCTL_UNMAP: u32 = 0x88072010;
@@ -96,8 +96,8 @@ impl AsusDriver {
 
 impl DriverMap for AsusDriver {
     type E = io::Error;
-    fn type_of_rw(&mut self) -> TypeOfRw {
-        TypeOfRw::Physical
+    fn type_of_rw(&mut self) -> PrimitiveType {
+        PrimitiveType::Physical
     }
     fn read_memory(&mut self, driver: &DeviceDriver, address: u64, buf: &mut [u8]) -> Result<(), Self::E> {
         self.read_physical_memory(driver, PhysAddr::new(address), buf)

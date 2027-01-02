@@ -1,5 +1,5 @@
 use crate::driver::DeviceDriver;
-use crate::mapper::TypeOfRw;
+use crate::mapper::PrimitiveType;
 
 pub mod api;
 pub mod service;
@@ -8,10 +8,11 @@ pub mod driver;
 pub mod mapper;
 pub mod idrv;
 
+
 pub trait DriverMap {
     type E;
 
-    fn type_of_rw(&mut self) -> TypeOfRw;
+    fn type_of_rw(&mut self) -> PrimitiveType;
     fn read_memory(&mut self, driver: &DeviceDriver, address: u64, buf: &mut [u8]) -> Result<(), Self::E>;
     fn write_memory(&mut self, driver: &DeviceDriver, address: u64, buf: &[u8]) -> Result<(), Self::E>;
 }
