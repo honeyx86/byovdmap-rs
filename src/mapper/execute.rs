@@ -125,7 +125,7 @@ impl<'a, T: DriverMap> VulnDriverMap<'a, T> {
                     Ok(ntopen(rcx, rdx, r8, r9))
                 }
             }
-            ExecuteMode::Custom(func) => func(&mut self.mapper, self.ex_acquire_resource_exclusive_lite, rcx, rdx, r8, r9).map_err(MapErr::Execute),
+            ExecuteMode::Custom(func) => func(&mut self.mapper, target, rcx, rdx, r8, r9).map_err(MapErr::Execute),
         }
     }
 

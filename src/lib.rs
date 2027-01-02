@@ -21,7 +21,7 @@ pub trait DriverMap {
 pub mod test {
     use crate::idrv::atszio::AsusDriver;
     use crate::idrv::intel::IntelDriver;
-    use crate::mapper::DrvOption;
+    use crate::mapper::{DrvOption, VulnDriverMap};
     use crate::mapper::module::{get_all_modules};
 
     #[test]
@@ -31,7 +31,7 @@ pub mod test {
         let intl = IntelDriver::new(NAME, PATH).unwrap();
         println!("step1");
         let map_option = DrvOption::default();
-        let intel = IntelDriver::create_vuln_mapper(PATH.into(), &intl, map_option).unwrap_or_else(|e|panic!("failed to create vuln mapper : {e}"));
+        let intel = VulnDriverMap::new(IntelDriver, PATH.into(), &intl.device_ctrl(), map_option).unwrap_or_else(|e|panic!("failed to create vuln mapper : {e}"));
         println!("step2");
         let mut vuln = intel.map_unsigned_driver(include_bytes!("../example/bin/drvhello.dll").to_vec()).unwrap_or_else(|e|panic!("failed to map vuln driver : {e:?}"));
         println!("step3");
@@ -46,7 +46,7 @@ pub mod test {
         let intl = IntelDriver::new(NAME, PATH).unwrap();
         println!("step1");
         let map_option = DrvOption::default();
-        let intel = IntelDriver::create_vuln_mapper(PATH.into(), &intl, map_option).unwrap_or_else(|e|panic!("failed to create vuln mapper : {e}"));
+        let intel = VulnDriverMap::new(IntelDriver, PATH.into(), &intl.device_ctrl(), map_option).unwrap_or_else(|e|panic!("failed to create vuln mapper : {e}"));
         println!("step2");
         let mut vuln = intel.map_unsigned_driver(include_bytes!("../example/bin/symname.dll").to_vec()).unwrap_or_else(|e|panic!("failed to map vuln driver : {e:?}"));
         println!("step3");
@@ -60,7 +60,7 @@ pub mod test {
         const PATH: &str = r"C:\code\test\asus.sys";
         let asus = AsusDriver::new(NAME, PATH).unwrap();
         let map_option = DrvOption::default();
-        let asus = AsusDriver::create_vuln_mapper(PATH.into(), &asus, map_option).unwrap();
+        let asus = VulnDriverMap::new(AsusDriver, PATH.into(), asus.device_ctrl(), map_option).unwrap();
         let mut vuln = asus.map_unsigned_driver(include_bytes!("../example/bin/drvhello.dll").to_vec()).unwrap();
         let status = vuln.call_entry_point().unwrap();
         println!("call entry point: {}", status);

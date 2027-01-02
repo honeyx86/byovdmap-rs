@@ -12,6 +12,7 @@ pub struct WinDriver {
 }
 
 impl WinDriver {
+    /// if win_delete_in_drop = None = manual creation of the service
     pub fn new(service_name: &str, binary_path: &str, win_delete_in_drop: Option<bool>, sym_name: &str, sym_access: u32) -> Result<Self, Error> {
         let service = match win_delete_in_drop {
             Some(delete_in_drop) => {

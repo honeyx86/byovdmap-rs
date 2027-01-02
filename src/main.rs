@@ -56,7 +56,7 @@ mod loader {
     use byovdmap_rs::DriverMap;
     use byovdmap_rs::idrv::atszio::AsusDriver;
     use byovdmap_rs::idrv::intel::IntelDriver;
-    use byovdmap_rs::mapper::{AllocMode, AllocType, DrvOption};
+    use byovdmap_rs::mapper::{AllocMode, AllocType, DrvOption, VulnDriverMap};
 
     use crate::{random_string, FileDeleteOnDrop, INTEL_DRIVER, ASUS_DRIVER, CustomLogger};
 
@@ -125,14 +125,14 @@ mod loader {
             VulDriver::Intel => {
                 let intel = IntelDriver::new(&random_string(5), &temp.path).unwrap();
                 let options = create_map_options(&args);
-                let mapper = IntelDriver::create_vuln_mapper(temp.path.clone(), &intel, options).unwrap();
+                let mapper = VulnDriverMap::new(IntelDriver, temp.path.clone(), intel.device_ctrl(), options).unwrap();
                 let mut loader = mapper.map_unsigned_driver(target).unwrap();
                 loader.call_entry_point().unwrap()
             }
             VulDriver::Asus => {
                 let asus = AsusDriver::new(&random_string(5), &temp.path).unwrap();
                 let options = create_map_options(&args);
-                let mapper = AsusDriver::create_vuln_mapper(temp.path.clone(), &asus, options).unwrap();
+                let mapper = VulnDriverMap::new(AsusDriver, temp.path.clone(), asus.device_ctrl(), options).unwrap();
                 let mut loader = mapper.map_unsigned_driver(target).unwrap();
                 loader.call_entry_point().unwrap()
             }

@@ -3,8 +3,7 @@ use x86_64::{PhysAddr, VirtAddr};
 use crate::driver::{DeviceDriver, WinDriver};
 use crate::DriverMap;
 use super::new_driver;
-use crate::mapper::{DrvOption, TypeOfRw, VulnDriverMap};
-use crate::mapper::err::MapErr;
+use crate::mapper::TypeOfRw;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -111,10 +110,6 @@ impl IntelDriver {
 
     pub fn new(svc_name: &str, path: &str) -> Result<WinDriver, io::Error> {
         new_driver(SYM_NAME, svc_name, path)
-    }
-
-    pub fn create_vuln_mapper<'a>(drv_path: String, driver: &'a WinDriver, option: DrvOption<'a, Self>) -> Result<VulnDriverMap<'a, Self>, MapErr<io::Error>> {
-        VulnDriverMap::new(Self, drv_path, driver.device_ctrl(), option)
     }
 }
 

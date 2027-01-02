@@ -304,9 +304,9 @@ impl<'a, T: DriverMap> LoaderBackend for VulnDriverMap<'a, T> {
         Ok(base)
     }
 
-    fn free(&mut self, addr: u64, size: usize) -> Result<(), Self::E> {
+    fn free(&mut self, addr: u64, _size: usize) -> Result<(), Self::E> {
         #[cfg(feature = "logs")]
-        log::debug!("Releasing {:#x} bytes at {:#x}", size, addr);
+        log::debug!("Releasing {:#x} bytes at {:#x}", _size, addr);
         self.free_memory(addr)
     }
 
